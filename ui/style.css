@@ -3488,3 +3488,48 @@ button.fp-n:hover b {
 .askshare p {
   margin: 12px 0;
 }
+
+/* change log */
+.clog {
+  margin-top: 14px;
+  outline: none;
+}
+.clog details {
+  border-top: 1px solid var(--line);
+}
+.clog details:first-of-type {
+  margin-top: 8px;
+}
+.clog summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.clog summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 6px 3px auto;
+  border: solid var(--mut, currentColor);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.clog details[open] summary::after {
+  margin-bottom: -4px;
+  transform: rotate(225deg);
+}
+.clog summary:hover b {
+  text-decoration: underline;
+}
+.clog em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--at);
+}
+.clog .upn {
+  margin: 0 0 14px;
+}

@@ -336,6 +336,15 @@ const updText = () =>
     downloading: 'Downloading the update.',
     restarting: 'Restarting to finish the update.',
   })[UP.state] || '';
+// The change log. Every version is in main/changes.json, and tools/release.js won't prepare a version that isn't in it.
+let CH = [];
+const logOpen = new Set();
+const longDate = d => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+const changeLog = () =>
+  CH.map(
+    c =>
+      `<details data-log="${esc(c.version)}" ${logOpen.has(c.version) ? 'open' : ''}><summary><b>Version ${esc(c.version)}</b><small>${longDate(c.date)}</small>${c.version === D.version ? '<em>You have this one</em>' : ''}</summary><ul class="upn">${c.changes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`,
+  ).join('');
 function gotUpdate(s) {
   const was = UP.state;
   UP = s;
@@ -1184,7 +1193,8 @@ const pages = {
       ${SH.state === 'off' ? '' : `<section class="panel"><h2>Sharing</h2><div id="shset">${shareSet()}</div>${tg('share', 'Let people visit my profile', 'Anyone signed in to Gaming Center can see it. Turning this off deletes the online copy')}${tg('shareGames', 'Include my games', 'Playtime, achievements and cards from your games. Always left out if your Steam game details are private')}<p class="mut">Never shared: notes, ratings, hidden games, your location and pictures from your PC.</p></section>`}
       <section class="panel"><h2>Backup</h2><p class="mut">Saves your profile, cards, badges, notes and collections to one file.</p><div class="acts"><button class="btn" data-act="backup">Save a backup</button><button class="btn" data-act="restore">Restore</button></div></section>
       <section class="panel"><h2>Hidden games</h2>${hid.length ? hid.map(g => `<div class="lk"><span class="gr">${esc(g.name)}</span><button class="lnk" data-act="hide" data-k="${esc(g.key)}">Show again</button></div>`).join('') : '<p class="mut">Nothing hidden. Right-click any game to hide it.</p>'}</section>
-      <section class="panel about">${art.logo(56, 'ab')}<div><b>Gaming Center ${esc(D.version)}</b><p class="mut">A personal launcher. Not affiliated with Valve or Epic Games.</p><p class="mut" id="updt" role="status">${updText()}</p><div id="updb">${updAct()}</div></div></section></div></div>`;
+      <section class="panel about">${art.logo(56, 'ab')}<div><b>Gaming Center ${esc(D.version)}</b><p class="mut">A personal launcher. Not affiliated with Valve or Epic Games.</p><p class="mut" id="updt" role="status">${updText()}</p><div id="updb">${updAct()}</div></div></section></div></div>
+      <section class="panel clog" id="clog" tabindex="-1"><h2>Change log</h2>${changeLog()}</section>`;
   },
 };
 const empty = (t, d, a) => `<div class="empty">${art.logo(72, 'em')}<h2>${t}</h2><p class="mut">${d}</p>${a}</div>`;
@@ -2049,6 +2059,12 @@ const actions = {
     gotUpdate(await gc.call('updateCheck'));
   },
   replay: () => intro(true),
+  whatsnew() {
+    logOpen.add(D.version);
+    go('settings');
+    $('#clog').scrollIntoView();
+    $('#clog').focus({ preventScroll: true });
+  },
   surprise,
   palette,
   pal: d => palGo(+d.i),
@@ -2260,6 +2276,15 @@ gc.on('running', l => {
   redraw();
 });
 gc.on('update', gotUpdate);
+// Remembers which versions are open when the page is drawn again.
+document.addEventListener(
+  'toggle',
+  e => {
+    const v = e.target.dataset?.log;
+    if (v) logOpen[e.target.open ? 'add' : 'delete'](v);
+  },
+  true,
+);
 gc.on('me', gotMe);
 gc.on('ach', gotAch);
 gc.on('share', gotShare);
@@ -2358,13 +2383,20 @@ gc.call('init')
     theme();
     draw();
     loadFriends();
+    gc.call('changes')
+      .then(c => {
+        CH = c;
+        logOpen.add(D.version);
+        if (route.p === 'settings') draw(true);
+      })
+      .catch(() => {});
     gc.call('updateState')
       .then(u => {
         gotUpdate(u);
         if (u.outcome)
           toast(
             u.outcome === 'updated'
-              ? `Updated to version ${esc(D.version)}.`
+              ? `Updated to version ${esc(D.version)}. <button class="lnk" data-act="whatsnew">What’s new</button>`
               : 'The update couldn’t be put in place, so this is still the old version. Try again.',
             u.outcome === 'updated' ? '' : 'bad',
             9000,

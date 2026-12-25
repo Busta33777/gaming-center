@@ -1,0 +1,68 @@
+[
+  {
+    "version": "1.4.1",
+    "date": "2026-12-24",
+    "changes": [
+      "New change log in Settings, with everything that changed in each version",
+      "After an update, the message at the bottom has a What's new button that opens it"
+    ]
+  },
+  {
+    "version": "1.4.0",
+    "date": "2026-12-24",
+    "changes": [
+      "Visit your friends: click a name in your friends list to see their Gaming Center profile",
+      "Friends who use Gaming Center show their level in your list, and you can filter the list to just them",
+      "Sign in once on Steam's own page to use it. After that your own profile can be visited too",
+      "See what they see: look at your own profile the way a visitor does",
+      "New Sharing section in Settings to stop sharing, or to share without your games",
+      "A button to copy the download link for friends who don't have Gaming Center yet"
+    ]
+  },
+  {
+    "version": "1.3.0",
+    "date": "2026-12-24",
+    "changes": [
+      "New Achievements page: every Steam achievement, locked and unlocked, with pictures, dates and how rare each one is",
+      "New unlocks show up by themselves while you play, with a pop-up and a sound",
+      "Each game's page shows your newest unlocks and the ones you are closest to"
+    ]
+  },
+  {
+    "version": "1.2.1",
+    "date": "2026-12-24",
+    "changes": [
+      "Gaming Center is now open source: all the code is on its GitHub page for anyone to read",
+      "The Creator tag is now locked with a signature, so it is harder to fake"
+    ]
+  },
+  {
+    "version": "1.2.0",
+    "date": "2026-12-24",
+    "changes": [
+      "Your profile now shows if you are online, away, offline or in a game",
+      "New Friends page: see who is playing what, filter by status, and search by friend or game",
+      "The Epic friends list is gone, because Epic does not share it with other apps"
+    ]
+  },
+  {
+    "version": "1.1.1",
+    "date": "2026-12-24",
+    "changes": [
+      "New Years of Service badge, with a ring segment for every year and new colors every 5 years",
+      "The Done button is now at the bottom of the Customize panel, so it is always in view",
+      "The Creator tag is only for the person who made Gaming Center"
+    ]
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-12-24",
+    "changes": [
+      "First public version",
+      "Friends page with separate Steam and Epic lists",
+      "Years of Service badge for everyone, from your own Steam join date",
+      "Play shows when a game is starting, and tells you if it gets stuck",
+      "Update button for new versions"
+    ]
+  }
+]

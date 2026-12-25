@@ -8,7 +8,7 @@ Your Steam and Epic games in one library, with levels, booster packs and a profi
 2. Download the file above and open it. There is nothing to install.
 3. The app isn't signed with a paid certificate, so Windows may show a warning. If you trust this download, choose More info, then Run anyway.
 
-When a new version is out, an Update button appears at the top.
+When a new version is out, an Update button appears at the top. Settings has a change log with what changed in every version.
 
 ## Is it safe?
 

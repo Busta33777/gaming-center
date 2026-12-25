@@ -619,6 +619,7 @@ const api = {
   stop: stopGame,
   updateState: () => ({ ...update.current(), outcome: update.outcome }),
   updateCheck: () => update.check(),
+  changes: () => require('./changes.json'),
   updateInstall: () =>
     update.install(() => {
       flush();

@@ -1,11 +1,12 @@
-// Prepares an update for posting.  node tools/release.js <built exe> <output folder> <notes file>
+// Prepares an update for posting.  node tools/release.js <built exe> <output folder>
+// What's new comes from main/changes.json, so every version ends up in the app's change log.
 // Writes Gaming-Center.exe and latest.json, signed with the private key kept in %USERPROFILE%\.gaming-center (never share or upload that key).
 const fs = require('fs'),
   path = require('path'),
   crypto = require('crypto'),
   os = require('os');
 const pkg = require('../package.json');
-const [, , exe, out, notesFile] = process.argv;
+const [, , exe, out] = process.argv;
 const KEY = path.join(os.homedir(), '.gaming-center', 'update-key.pem');
 if (exe === 'make-key') {
   if (fs.existsSync(KEY)) {
@@ -43,12 +44,19 @@ if (exe === 'make-creator') {
     });
   return;
 }
+const log = require('../main/changes.json')[0],
+  now = new Date(),
+  today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(x => String(x).padStart(2, '0')).join('-');
+if (log.version !== pkg.version || log.date !== today || !log.changes.length) {
+  console.error(`Add version ${pkg.version} with today's date (${today}) to the top of main/changes.json first, then build again.`);
+  process.exit(1);
+}
 const b = fs.readFileSync(exe);
 const n = {
   version: pkg.version,
   sha256: crypto.createHash('sha256').update(b).digest('hex'),
   size: b.length,
-  notes: fs.readFileSync(notesFile, 'utf8').trim().slice(0, 2000),
+  notes: log.changes.join('\n').slice(0, 2000),
 };
 n.sig = crypto
   .sign(null, Buffer.from(JSON.stringify(['gaming-center-update', n.version, n.sha256, n.size, n.notes])), fs.readFileSync(KEY))
