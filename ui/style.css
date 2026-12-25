@@ -3533,3 +3533,676 @@ button.fp-n:hover b {
 .clog .upn {
   margin: 0 0 14px;
 }
+
+/* the other opening animations (see intros.js) */
+.istg {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.out .istg {
+  animation: iaway 0.3s ease-in forwards;
+}
+.iw2 {
+  text-align: center;
+}
+.iw2 b,
+.iw2 span {
+  display: block;
+  opacity: 0;
+}
+.iw2 b {
+  font:
+    700 50px/1.1 'Sora Variable',
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.iw2 span {
+  margin-top: 8px;
+  font-size: 16px;
+  color: var(--at);
+}
+.go .iw2 b {
+  animation: iup 0.5s var(--w, 2s) cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+.go .iw2 span {
+  animation: iup 0.45s calc(var(--w, 2s) + 0.2s) ease-out forwards;
+}
+@keyframes iup {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* rare pull */
+.pl {
+  --w: 1.85s;
+  gap: 34px;
+}
+.pl-box {
+  position: relative;
+  width: 236px;
+  height: 330px;
+  perspective: 1200px;
+}
+.pl-box > * {
+  position: absolute;
+  inset: 0;
+}
+.pl-rays {
+  inset: -430px -470px;
+  opacity: 0;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--a) 34%, transparent) 0 7deg, transparent 7deg 20deg);
+  mask-image: radial-gradient(closest-side, #000 12%, transparent);
+}
+.go .pl-rays {
+  animation:
+    plrays 2.4s 0.7s linear forwards,
+    plturn 9s linear infinite;
+}
+@keyframes plrays {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  35% {
+    opacity: 0.45;
+  }
+  48% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+@keyframes plturn {
+  to {
+    rotate: 360deg;
+  }
+}
+.pl-card,
+.pl-back {
+  border-radius: 14px;
+  border: 2px solid color-mix(in srgb, var(--b) 55%, #fff);
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--b) 60%, transparent) 0 18%, transparent 19%),
+    repeating-linear-gradient(45deg, #ffffff12 0 8px, transparent 8px 16px),
+    linear-gradient(150deg, color-mix(in srgb, var(--a) 70%, #000), color-mix(in srgb, var(--b) 45%, #000));
+  box-shadow: 0 14px 34px #0009;
+}
+.pl-card {
+  opacity: 0;
+  transform-origin: 50% 130%;
+}
+.go .pl-card {
+  animation: plfan 1.25s 0.86s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+}
+@keyframes plfan {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  12% {
+    opacity: 1;
+  }
+  45%,
+  62% {
+    opacity: 1;
+    transform: translateX(calc(var(--n) * 88px)) rotate(calc(var(--n) * 9deg)) scale(0.94);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--n) * 250px)) translateY(60px) rotate(calc(var(--n) * 22deg)) scale(0.8);
+  }
+}
+.pl-win {
+  visibility: hidden;
+  transform-style: preserve-3d;
+}
+.go .pl-win {
+  animation:
+    plshow 0.01s 0.84s forwards,
+    plflip 0.72s 1.36s cubic-bezier(0.5, 0, 0.2, 1.25) forwards;
+}
+@keyframes plshow {
+  to {
+    visibility: visible;
+  }
+}
+@keyframes plin {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes plflip {
+  50% {
+    transform: rotateY(100deg) scale(1.16);
+  }
+  100% {
+    transform: rotateY(180deg) scale(1.04);
+  }
+}
+.pl-back,
+.pl-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.pl-face {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  border-radius: 14px;
+  border: 3px solid var(--a);
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(160deg, #16203a, #0a0f1c);
+  box-shadow: 0 0 60px color-mix(in srgb, var(--a) 65%, transparent);
+  transform: rotateY(180deg);
+}
+.pl-face::after {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(110deg, transparent 38%, #ffffff66 47%, #b7f3ff55 52%, transparent 62%);
+  transform: translateX(-70%);
+}
+.go .pl-face::after {
+  animation: plshine 0.95s 1.8s ease-out forwards;
+}
+@keyframes plshine {
+  to {
+    transform: translateX(70%);
+  }
+}
+.pl-face small {
+  font-size: 15px;
+  font-weight: 650;
+  color: #fff;
+}
+.go .pl-pack {
+  animation:
+    plshake 0.66s linear,
+    plgone 0.42s 0.82s ease-in forwards;
+}
+@keyframes plshake {
+  0% {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  22% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  38%,
+  62%,
+  84% {
+    transform: rotate(-3.5deg) scale(1.03);
+  }
+  50%,
+  73%,
+  94% {
+    transform: rotate(3.5deg) scale(1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes plgone {
+  to {
+    transform: translateY(190px) scale(0.92);
+    opacity: 0;
+  }
+}
+.pl-top,
+.pl-bot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: repeating-linear-gradient(115deg, #ffffff1f 0 10px, transparent 10px 30px), linear-gradient(160deg, var(--a), var(--b));
+}
+.pl-top {
+  top: 0;
+  height: 36px;
+  border-radius: 8px 8px 0 0;
+  background: repeating-linear-gradient(90deg, #ffffff40 0 3px, transparent 3px 9px), var(--a);
+  transform-origin: 100% 100%;
+}
+.go .pl-top {
+  animation: plrip 0.4s 0.64s cubic-bezier(0.3, 0, 0.7, 1) forwards;
+}
+@keyframes plrip {
+  to {
+    transform: translate(150px, -120px) rotate(75deg);
+    opacity: 0;
+  }
+}
+.pl-bot {
+  top: 35px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 18px 44px #000a;
+}
+.pl-flash {
+  inset: -120px;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(closest-side, #fff, color-mix(in srgb, var(--b) 50%, transparent) 45%, transparent);
+}
+.go .pl-flash {
+  animation:
+    plflash 0.5s 0.72s ease-out,
+    plflash 0.6s 1.62s ease-out;
+}
+@keyframes plflash {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+/* arcade */
+#intro.arcade {
+  background: #020308;
+}
+.ar,
+.ar-tube {
+  position: absolute;
+  inset: 0;
+}
+.ar-tube {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--a) 38%, #080b18), #060915 78%);
+  transform: scale(0, 0.005);
+}
+.go .ar-tube {
+  animation: artube 0.5s cubic-bezier(0.3, 0, 0.2, 1) forwards;
+}
+@keyframes artube {
+  0% {
+    transform: scale(0, 0.005);
+    filter: brightness(9) saturate(0);
+  }
+  45% {
+    transform: scale(1, 0.005);
+    filter: brightness(9) saturate(0);
+  }
+  80% {
+    transform: scale(1, 1);
+    filter: brightness(2.2);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+.ar-sun {
+  position: absolute;
+  left: 50%;
+  bottom: 262px;
+  width: 540px;
+  height: 540px;
+  margin-left: -270px;
+  border-radius: 50%;
+  opacity: 0.2;
+  background: linear-gradient(var(--b), var(--a));
+  mask-image: repeating-linear-gradient(#000 0 22px, transparent 22px 30px);
+}
+.ar-floor {
+  position: absolute;
+  left: -100%;
+  right: -100%;
+  bottom: -30px;
+  height: 1500px;
+  background-image: linear-gradient(var(--a) 2px, transparent 2px), linear-gradient(90deg, var(--a) 2px, transparent 2px);
+  background-size: 96px 96px;
+  background-position: 50% 0;
+  transform: perspective(700px) rotateX(60deg);
+  transform-origin: 50% 100%;
+  opacity: 0.7;
+  mask-image: linear-gradient(transparent, #000 75%);
+}
+.go .ar-floor {
+  animation: arfloor 0.5s linear infinite;
+}
+@keyframes arfloor {
+  to {
+    background-position: 50% 96px;
+  }
+}
+.ar-mid {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 26px;
+}
+.ar-word {
+  width: min(560px, 62vw);
+  filter: drop-shadow(5px 5px 0 #000c) drop-shadow(0 0 16px color-mix(in srgb, var(--a) 60%, transparent));
+}
+.ar-word svg {
+  display: block;
+  width: 100%;
+}
+.ar-word rect {
+  opacity: 0;
+}
+.go .ar-word rect {
+  animation: arpix 0.16s var(--d) steps(2) forwards;
+}
+@keyframes arpix {
+  0% {
+    opacity: 1;
+    fill: #fff;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.ar-load {
+  width: 300px;
+  height: 20px;
+  padding: 4px;
+  border: 3px solid #fff;
+  opacity: 0;
+}
+.go .ar-load {
+  animation: plin 0.01s 1.25s forwards;
+}
+.ar-load i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--b) 0 18px, transparent 18px 22px);
+  clip-path: inset(0 100% 0 0);
+}
+.go .ar-load i {
+  animation: arload 0.75s 1.3s steps(13) forwards;
+}
+@keyframes arload {
+  to {
+    clip-path: inset(0);
+  }
+}
+.ar-mid p {
+  display: flex;
+  gap: 12px;
+  max-width: 80vw;
+  margin: 0;
+  font:
+    700 20px/1.2 'Space Grotesk Variable',
+    'Segoe UI',
+    sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fff;
+  opacity: 0;
+}
+.ar-mid p b {
+  color: color-mix(in srgb, var(--b) 55%, #fff);
+}
+.ar-mid p span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ar-mid p span:first-of-type {
+  margin-right: 18px;
+}
+.go .ar-mid p {
+  animation: arblink 0.5s 2.05s steps(1) forwards;
+}
+@keyframes arblink {
+  0%,
+  50%,
+  100% {
+    opacity: 1;
+  }
+  25%,
+  75% {
+    opacity: 0;
+  }
+}
+.ar-lines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(#0000 0 2px, #0003 2px 4px);
+  box-shadow: inset 0 0 120px #000c;
+}
+
+/* your games */
+.gw {
+  --w: 2.1s;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  perspective: 1100px;
+}
+.gw > * {
+  grid-area: 1 / 1;
+}
+.gw-wall {
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(16deg) rotateZ(-7deg) scale(1.28);
+}
+.gw-c {
+  position: absolute;
+  left: -72px;
+  top: -108px;
+  width: 144px;
+  height: 216px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--a) 55%, #0b0f1a), color-mix(in srgb, var(--b) 35%, #0b0f1a));
+  box-shadow: 0 16px 34px #000a;
+  opacity: 0;
+}
+.gw-c img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.go .gw-c {
+  animation:
+    gwin 0.85s var(--i) cubic-bezier(0.15, 0.8, 0.25, 1) forwards,
+    gwout 0.46s calc(1.4s + var(--o)) cubic-bezier(0.7, 0, 0.9, 0.5) forwards;
+}
+@keyframes gwin {
+  0% {
+    opacity: 0;
+    transform: translate3d(calc(var(--x) * 420px), calc(var(--y) * 460px), 700px) rotateY(calc(var(--h) * 55deg));
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(calc(var(--x) * 160px), calc(var(--y) * 232px), 0);
+  }
+}
+@keyframes gwout {
+  0% {
+    opacity: 1;
+    transform: translate3d(calc(var(--x) * 160px), calc(var(--y) * 232px), 0);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(calc(var(--h) * 130deg)) scale(0.08);
+  }
+}
+.gw-mid {
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+}
+.gw-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(40% 52% at 50% 46%, color-mix(in srgb, var(--a) 42%, transparent), transparent);
+}
+.go .gw-glow {
+  animation: gwglow 1.4s 1.78s ease-out forwards;
+}
+@keyframes gwglow {
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.6;
+  }
+}
+.gw-logo {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  transform: scale(0);
+}
+.gw-logo svg {
+  display: block;
+}
+.go .gw-logo {
+  animation: ipop 0.5s 1.8s cubic-bezier(0.2, 1.7, 0.4, 1) forwards;
+}
+.gw-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 4px solid var(--b);
+  opacity: 0;
+}
+.go .gw-ring {
+  animation: iring 0.8s 1.95s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+}
+
+/* picking one in Settings */
+.ipicks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+@media (max-width: 1180px) {
+  .ipicks {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.wide {
+  margin-top: 14px;
+}
+.ipick {
+  padding: 0 0 11px;
+  text-align: left;
+  border-radius: var(--rs);
+  border: 2px solid var(--line);
+  background: var(--s2);
+  overflow: hidden;
+}
+.ipick:hover {
+  border-color: color-mix(in srgb, var(--a) 50%, var(--line));
+}
+.ipick[aria-pressed='true'] {
+  border-color: var(--a);
+}
+.ipick b,
+.ipick small {
+  display: block;
+  padding: 0 13px;
+}
+.ipick b {
+  margin-top: 10px;
+}
+.ith {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 104px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--a) 30%, #0a0e18), #070a12 75%);
+}
+.ith > svg {
+  position: relative;
+}
+.th-ring {
+  position: absolute;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  border: 2px solid var(--b);
+  opacity: 0.6;
+}
+.th-card {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 64px;
+  border-radius: 6px;
+  border: 2px solid color-mix(in srgb, var(--b) 60%, #fff);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--a) 75%, #000), color-mix(in srgb, var(--b) 50%, #000));
+  transform: translateX(calc(var(--n) * 30px)) rotate(calc(var(--n) * 14deg));
+}
+.th-card.top {
+  background: #101830;
+  border-color: var(--a);
+}
+.th-floor {
+  position: absolute;
+  left: -40%;
+  right: -40%;
+  bottom: -4px;
+  height: 46px;
+  background-image: linear-gradient(var(--a) 1px, transparent 1px), linear-gradient(90deg, var(--a) 1px, transparent 1px);
+  background-size: 22px 13px;
+  transform: perspective(90px) rotateX(45deg);
+  transform-origin: 50% 100%;
+  opacity: 0.6;
+}
+.ith .th-floor + svg {
+  width: 84px;
+  margin-bottom: 18px;
+}
+.th-wall {
+  display: grid;
+  grid-template-columns: repeat(4, 46px);
+  gap: 6px;
+  transform: rotate(-7deg) scale(1.12);
+}
+.th-wall div {
+  height: 62px;
+  border-radius: 5px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(150deg, var(--a), var(--b));
+}
+.th-wall img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

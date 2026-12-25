@@ -1,4 +1,5 @@
 import * as art from './art.js';
+import { intros, introOf } from './intros.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -113,6 +114,7 @@ const set = k =>
     startup: false,
     freeGames: true,
     intro: true,
+    introStyle: 'machine',
     share: true,
     shareGames: true,
     view: 'grid',
@@ -1189,11 +1191,12 @@ const pages = {
         <div class="lk"><span class="st epic">Epic</span><span>${ep.linked ? `${n0(c('epic'))} games` : ep.found ? 'Open the Epic Games Launcher once and sign in, then rescan' : 'The Epic Games Launcher was not found on this PC'}</span></div>
         ${st.unnamed ? `<p class="mut">${plural(st.unnamed, 'played Steam title')} no longer ${st.unnamed === 1 ? 'has' : 'have'} a public name (usually test builds or delisted games) and ${st.unnamed === 1 ? 'is' : 'are'} left out.</p>` : ''}
         <p class="mut">Both libraries are read from files the launchers keep on this PC. Gaming Center never asks for your Steam or Epic password.</p></section>
-      <section class="panel"><h2>Behavior</h2>${tg('motion', 'Animations', 'Moving backgrounds and card effects')}${tg('intro', 'Opening animation', 'Plays when the app starts. Click or press a key to skip it')}${tg('sound', 'Sounds', 'Opening, pack and level-up sounds')}${tg('tray', 'Keep running in the tray', 'Closing the window hides it instead')}${tg('startup', 'Start with Windows', 'Opens when you sign in')}${tg('freeGames', 'Show free Epic games', 'Checks Epic’s public giveaway list')}<div class="acts"><button class="btn" data-act="replay">${ic('play')}Watch the opening animation</button></div></section></div><div>
+      <section class="panel"><h2>Behavior</h2>${tg('motion', 'Animations', 'Moving backgrounds and card effects')}${tg('sound', 'Sounds', 'Opening, pack and level-up sounds')}${tg('tray', 'Keep running in the tray', 'Closing the window hides it instead')}${tg('startup', 'Start with Windows', 'Opens when you sign in')}${tg('freeGames', 'Show free Epic games', 'Checks Epic’s public giveaway list')}</section></div><div>
       ${SH.state === 'off' ? '' : `<section class="panel"><h2>Sharing</h2><div id="shset">${shareSet()}</div>${tg('share', 'Let people visit my profile', 'Anyone signed in to Gaming Center can see it. Turning this off deletes the online copy')}${tg('shareGames', 'Include my games', 'Playtime, achievements and cards from your games. Always left out if your Steam game details are private')}<p class="mut">Never shared: notes, ratings, hidden games, your location and pictures from your PC.</p></section>`}
       <section class="panel"><h2>Backup</h2><p class="mut">Saves your profile, cards, badges, notes and collections to one file.</p><div class="acts"><button class="btn" data-act="backup">Save a backup</button><button class="btn" data-act="restore">Restore</button></div></section>
       <section class="panel"><h2>Hidden games</h2>${hid.length ? hid.map(g => `<div class="lk"><span class="gr">${esc(g.name)}</span><button class="lnk" data-act="hide" data-k="${esc(g.key)}">Show again</button></div>`).join('') : '<p class="mut">Nothing hidden. Right-click any game to hide it.</p>'}</section>
       <section class="panel about">${art.logo(56, 'ab')}<div><b>Gaming Center ${esc(D.version)}</b><p class="mut">A personal launcher. Not affiliated with Valve or Epic Games.</p><p class="mut" id="updt" role="status">${updText()}</p><div id="updb">${updAct()}</div></div></section></div></div>
+      <section class="panel wide"><h2>Opening animation</h2>${tg('intro', 'Play when the app starts', 'Click or press a key to skip it')}<p class="mut">Pick one to use it and see it play.</p><div class="ipicks" id="ipicks">${introPicks()}</div></section>
       <section class="panel clog" id="clog" tabindex="-1"><h2>Change log</h2>${changeLog()}</section>`;
   },
 };
@@ -2058,7 +2061,11 @@ const actions = {
     gotUpdate({ state: 'idle' });
     gotUpdate(await gc.call('updateCheck'));
   },
-  replay: () => intro(true),
+  async intropick(d) {
+    await setting({ introStyle: d.v });
+    document.querySelectorAll('#ipicks button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v));
+    await intro(true);
+  },
   whatsnew() {
     logOpen.add(D.version);
     go('settings');
@@ -2298,7 +2305,28 @@ gc.on('stuck', ({ k, on }) => {
 });
 
 // ---- opening animation ----
-// The logo assembles like the machine it is drawn from: disc, G, then the arm swings round and locks. Timings live in style.css.
+// What each one looks and sounds like is in intros.js. This plays the chosen one and then opens up into the app.
+function introWhat() {
+  const l = games().filter(g => g.art.cap.length);
+  return {
+    name: esc(P().name),
+    level: n0(sum.level),
+    covers: l
+      .sort((x, y) => y.minutes - x.minutes)
+      .slice(0, 18)
+      .map(g => pic(g.art.cap)),
+    logo: art.logo,
+  };
+}
+function introPicks() {
+  const what = introWhat();
+  return intros
+    .map(
+      x =>
+        `<button class="ipick" data-act="intropick" data-v="${x.id}" aria-pressed="${introOf(set('introStyle')).id === x.id}"><span class="ith" aria-hidden="true">${x.thumb(what)}</span><b>${x.name}</b><small>${x.about}</small></button>`,
+    )
+    .join('');
+}
 async function intro(again) {
   const e = $('#intro');
   const quiet = !set('motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2308,38 +2336,23 @@ async function intro(again) {
     e.innerHTML = '';
     return;
   }
-  e.className = '';
+  const x = introOf(set('introStyle'));
+  e.className = x.id;
   e.hidden = false;
-  e.innerHTML = `<div class="iglow"></div><div class="istage"><div class="ilogo"><i class="iring"></i><i class="iring two"></i><svg viewBox="0 0 256 256"><defs><linearGradient id="ing" x1=".15" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#0b1a38"/><stop offset=".5" stop-color="#124a94"/><stop offset="1" stop-color="#25b4f2"/></linearGradient></defs>
-<circle class="idisc" cx="128" cy="128" r="124" fill="url(#ing)"/><path class="iarc" pathLength="100" d="M181 83 A69 69 0 1 0 197 128" fill="none" stroke="#fff" stroke-width="25" stroke-linecap="round"/>
-<g class="iarm"><path d="M112 114 L190 109 A21 21 0 0 1 193 150 L118 146 Z" fill="#fff"/><circle cx="193" cy="129" r="29" fill="#fff"/><circle cx="193" cy="129" r="14" fill="#1a78c4"/></g>
-<g class="ihub"><circle cx="116" cy="130" r="32" fill="#fff"/><circle cx="116" cy="130" r="19" fill="none" stroke="#124a94" stroke-width="7"/></g></svg></div>
-<div class="iword"><b>Gaming Center</b><span>Welcome back, ${esc(P().name)}</span></div></div>`;
-  await document.fonts.load('700 54px "Sora Variable"').catch(() => {});
+  e.innerHTML = x.html(introWhat());
+  const fonts = ['Sora', 'Space Grotesk'].map(f => document.fonts.load(`700 50px "${f} Variable"`).catch(() => {}));
+  // Game pictures get a moment to load, but a slow connection never holds up the app.
+  const pics = [...e.querySelectorAll('img')].map(i => {
+    i.loading = 'eager';
+    return i.decode().catch(() => {});
+  });
+  await Promise.race([Promise.all([...fonts, ...pics]), new Promise(r => setTimeout(r, 900))]);
   if (!again) await gc.call('shown').catch(() => {});
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-  e.style.setProperty('--dx', ($('.iword', e).offsetWidth + 30) / 2 + 'px');
+  const w = $('.iword', e);
+  if (w) e.style.setProperty('--dx', (w.offsetWidth + 30) / 2 + 'px');
   e.classList.add('go');
-  beep(
-    [
-      [98, 0, 0.5],
-      [147, 0.3, 0.35],
-      [196, 0.5, 0.3],
-      [247, 0.7, 0.25],
-    ],
-    'sine',
-    0.05,
-  );
-  beep(
-    [
-      [392, 1.2, 0.5],
-      [494, 1.2, 0.6],
-      [587, 1.26, 0.7],
-      [784, 1.34, 0.9],
-    ],
-    'triangle',
-    0.045,
-  );
+  x.sounds.forEach(s => beep(...s));
   let done = false;
   const out = quick => {
     if (done) return;
@@ -2351,7 +2364,7 @@ async function intro(again) {
       ac.close();
       ac = null;
     }
-    const b = $('.ilogo', e).getBoundingClientRect();
+    const b = $('[data-hole]', e).getBoundingClientRect();
     e.style.setProperty('--hx', b.left + b.width / 2 + 'px');
     e.style.setProperty('--hy', b.top + b.height / 2 + 'px');
     e.classList.add('out');
@@ -2363,15 +2376,15 @@ async function intro(again) {
       document.body.classList.remove('enter');
     }, 700);
   };
-  const key = x => {
-    x.preventDefault();
-    x.stopPropagation();
+  const key = k => {
+    k.preventDefault();
+    k.stopPropagation();
     out(true);
   };
-  const t = setTimeout(out, 2600);
+  const t = setTimeout(out, x.ms);
   addEventListener('keydown', key, true);
-  e.onclick = x => {
-    x.stopPropagation();
+  e.onclick = c => {
+    c.stopPropagation();
     out(true);
   };
 }

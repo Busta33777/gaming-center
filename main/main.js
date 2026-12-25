@@ -295,6 +295,7 @@ const SETTINGS = {
   startup: bool,
   freeGames: bool,
   intro: bool,
+  introStyle: v => (['machine', 'pull', 'arcade', 'games'].includes(v) ? v : undefined),
   share: bool,
   shareGames: bool,
   shareAsked: bool,
