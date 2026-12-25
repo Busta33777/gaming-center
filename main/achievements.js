@@ -40,10 +40,20 @@ function use(dir, account, steam) {
   }
   at = { dir, account: acct, steam };
   index = (acct && readJson(file(at, 'index'))) || {};
+  // Copies saved by version 1.3.0 don't say whether Steam was sharing.
+  for (const [app, x] of Object.entries(index)) if (x.shared === undefined) x.shared = x.total && x.at ? saved(app)?.shared : null;
   live = { app: null };
   ended = { app: null, at: 0 };
   skip.clear();
 }
+// Steam leaves the same gap for a private profile and for a game with nothing unlocked yet, so only games that
+// are shared, or that have unlocks and still aren't, say anything. The one checked last decides, and it is checked again every day.
+const telling = () =>
+  Object.entries(index)
+    .filter(([, x]) => x.shared === true || (x.shared === false && x.got))
+    .sort((a, b) => b[1].at - a[1].at)[0];
+const isPublic = () => telling()?.[1].shared === true;
+const isPrivate = () => !isPublic() && Object.values(index).filter(x => x.shared === false).length > 2;
 const saved = app => (at.account && readJson(file(at, app))) || null;
 const counts = app => (index[app]?.total ? { got: index[app].got, total: index[app].total } : null);
 
@@ -182,6 +192,7 @@ function note(a, app, d) {
   index[app] = {
     got: got.length,
     total: d.items.length,
+    shared: d.asked && d.items.length ? d.shared : (index[app]?.shared ?? null),
     at: d.at,
     rare: got.filter(x => x.pct !== null && x.pct < 10).length,
     recent: got
@@ -213,6 +224,7 @@ function load(app) {
     if (asked && !d.shared) merge(d, old);
     merge(d, here);
     d.at = asked ? Date.now() : old?.at || 0;
+    d.asked = asked;
     writeJson(file(a, id), d);
     note(a, id, d);
     const had = new Set((old?.items || []).filter(x => x.got).map(x => x.id));
@@ -286,7 +298,12 @@ const stale = g => {
   const x = index[g.id];
   return !x || !x.at || g.last * 1000 > x.at || Date.now() - x.at > (g.minutes ? 7 : 60) * DAY;
 };
-const waiting = () => (at.account ? hooks.games().filter(g => stale(g) && !(skip.get(g.id) > Date.now())) : []);
+const waiting = () => {
+  if (!at.account) return [];
+  const t = telling(),
+    daily = t && Date.now() - t[1].at > DAY ? t[0] : null;
+  return hooks.games().filter(g => (stale(g) || String(g.id) === daily) && !(skip.get(g.id) > Date.now()));
+};
 async function fill() {
   let did = 0,
     fails = 0;
@@ -336,4 +353,4 @@ function start(h) {
 
 const overview = () => ({ games: index, left: hooks ? waiting().length : 0, resting: Date.now() < resting });
 
-module.exports = { use, start, load, saved, counts, overview, parse, local };
+module.exports = { use, start, load, saved, counts, overview, parse, local, isPublic, isPrivate };

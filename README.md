@@ -25,6 +25,7 @@ For some of this it runs two tools that come with Windows: `reg.exe` to look up 
 **What it saves on your PC**
 
 - Your progress, profile and settings, in `%APPDATA%\Gaming Center`
+- If you sign in to visit friends, a key for the profile service, locked by Windows to your account on this PC
 - If you turn on "Start with Windows", the usual Windows startup entry
 
 **What it connects to**
@@ -32,8 +33,19 @@ For some of this it runs two tools that come with Windows: `reg.exe` to look up 
 - Steam: game names and pictures, and your public profile, friends list, status and achievements
 - Epic: the list of free games and game pictures
 - GitHub: to check for updates and download them when you click Update
+- Gaming Center's own profile service: only after you sign in to visit friends, as described below
 
-It never asks for your Steam or Epic password. It has no ads and no tracking, and your progress isn't uploaded anywhere.
+It never asks for your Steam or Epic password. It has no ads and no tracking.
+
+**What gets shared when you visit friends**
+
+Nothing is uploaded until you choose Sign in through Steam. That opens Steam's own page in your browser, and the app never sees your password. After that, sharing is on: a copy of your profile goes online, and anyone signed in to Gaming Center can visit it.
+
+- Shared: your Steam ID, name, level, badges, best cards, and how your profile looks and reads, with the games, playtime and achievements in your showcases
+- Never shared: notes on games, ratings, collections, hidden games, your location, and pictures from your PC
+- Your games are left out if you turn off "Include my games", or if your Steam game details are private. The app checks that about once a day while it is open
+
+"Let people visit my profile" in Settings turns sharing off and deletes the online copy. A copy that hasn't been updated for six months is deleted too. You can read exactly what is sent in [`main/card.js`](main/card.js).
 
 **Updates** are only installed if they carry the right signature, so a changed or fake file is refused. The code for that is in [`main/update.js`](main/update.js).
 
@@ -43,10 +55,11 @@ It never asks for your Steam or Epic password. It has no ads and no tracking, an
 | --- | --- |
 | `main/` | The part that talks to Windows, Steam and Epic |
 | `ui/` | Everything you see: pages, styles, artwork and fonts |
+| `server/` | The small online service that keeps shared profiles |
 | `tools/` | The script that signs a new version before it is posted |
 | `build/` | The app's icon and logo |
 
-Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, and [`main/main.js`](main/main.js) ties it all together.
+Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, [`main/share.js`](main/share.js) sends and gets profiles, and [`main/main.js`](main/main.js) ties it all together.
 
 ## Build it yourself
 
@@ -68,6 +81,10 @@ Your file won't be byte-for-byte the same as the download, because build details
 ```
 Get-FileHash .\Gaming-Center.exe
 ```
+
+## The online part
+
+Shared profiles are kept by a small service in [`server/worker.js`](server/worker.js). It runs on Cloudflare Workers with a D1 database. You don't need it to build the app. To run your own, put your database's ID in `server/wrangler.toml`, load `server/schema.sql` into it, deploy with Cloudflare's `wrangler` tool, and put the address in `package.json` under `share.server`.
 
 ## License
 

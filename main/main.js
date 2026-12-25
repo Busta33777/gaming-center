@@ -9,6 +9,8 @@ const procs = require('./procs');
 const friends = require('./friends');
 const presence = require('./presence');
 const ach = require('./achievements');
+const share = require('./share');
+const cards = require('./card');
 const { isCreator } = require('./creator');
 const P = require('./progress');
 const update = require('./update');
@@ -68,6 +70,7 @@ function normalize(s) {
 }
 let timer = null;
 const save = () => {
+  share.touch();
   clearTimeout(timer);
   timer = setTimeout(flush, 250);
 };
@@ -292,6 +295,9 @@ const SETTINGS = {
   startup: bool,
   freeGames: bool,
   intro: bool,
+  share: bool,
+  shareGames: bool,
+  shareAsked: bool,
   view: id,
   tile: v => num(v, 110, 260),
   sort: id,
@@ -334,18 +340,28 @@ const steamId = v => {
   return v;
 };
 
+// ---- sharing ----
+// What visitors get. Games are left out when the person says so, and also when their Steam profile keeps games private.
+function shareCard() {
+  if (!lib.games.length) return null;
+  const games = S.settings.shareGames !== false && ach.isPublic();
+  return cards.build({ save: S, library: lib.games, sum: sum(), name: lib.steam.name, owner, version: app.getVersion(), games });
+}
+
 // ---- achievements ----
 const steamGame = k => {
   const g = game(k);
   if (g.store !== 'steam') throw new Error('Epic Games doesn’t share achievements with other apps.');
   return g;
 };
+const achFor = d => d && { ...d, private: d.shared === false && ach.isPrivate() };
 // One game changed: pass on the new totals, and announce anything just unlocked.
 function achChanged(id, fresh) {
   const g = lib.games.find(x => x.key === 'steam:' + id);
   if (!g) return;
   g.ach = ach.counts(id);
   push('ach', { k: g.key, ach: g.ach, fresh });
+  share.touch();
   if (fresh.length && g.ach?.got === g.ach?.total) achFilled();
 }
 // Finished games count towards the Perfectionist badge.
@@ -582,6 +598,7 @@ const api = {
     assign(S.settings, p, SETTINGS);
     save();
     applySettings();
+    if (p && ('share' in p || 'shareGames' in p)) share.touch(0);
     return S.settings;
   },
   meta: (k, p) => {
@@ -609,8 +626,17 @@ const api = {
       setTimeout(() => app.quit(), 700);
     }),
   achAll: () => ach.overview(),
-  achSaved: k => ach.saved(steamGame(k).id),
-  achLoad: k => ach.load(steamGame(k).id),
+  achSaved: k => achFor(ach.saved(steamGame(k).id)),
+  achLoad: async k => achFor(await ach.load(steamGame(k).id)),
+  shareState: () => share.current(),
+  shareSignIn: () => share.signIn(),
+  shareCancel: () => share.cancel(),
+  shareHere: ids => share.here(ids),
+  visit: async who => {
+    const r = await share.visit(who);
+    const c = r && cards.clean(r.card, { creator: r.creator === true, banned: posing });
+    return c ? { ...c, at: +r.at || 0 } : null;
+  },
   steamFriends: steamList,
   steamFriend: (id, what) =>
     openStore(what === 'chat' ? 'steam://friends/message/' + steamId(id) : 'steam://url/SteamIDPage/' + steamId(id)),
@@ -638,6 +664,11 @@ const api = {
     assign(clean, allowed(s.profile), PROFILE);
     const set = {};
     assign(set, s.settings, SETTINGS);
+    // A backup must never turn sharing back on.
+    for (const k of ['share', 'shareGames', 'shareAsked']) {
+      delete set[k];
+      if (S.settings[k] !== undefined) set[k] = S.settings[k];
+    }
     S = normalize({ ...s, profile: clean, settings: set, epicFriends: undefined });
     flush();
     applySettings();
@@ -736,6 +767,13 @@ app.whenReady().then(async () => {
   create();
   applySettings();
   update.start(s => push('update', s));
+  share.start(path.join(DATA, 'share.json'), {
+    account: () => lib.steam.account || null,
+    sharing: () => S.settings.share !== false,
+    card: shareCard,
+    changed: s => push('share', s),
+    focus: show,
+  });
   ach.start({
     games: () => lib.games.filter(g => g.store === 'steam' && g.kind === 'game'),
     running: () => (steamRun ? String(steamRun) : null),

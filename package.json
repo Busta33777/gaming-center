@@ -1,7 +1,7 @@
 {
   "name": "gaming-center",
   "productName": "Gaming Center",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Steam and Epic Games in one library, with levels, booster packs and a customizable profile.",
   "author": "Busta33777",
   "license": "GPL-3.0-only",
@@ -44,5 +44,8 @@
   "updates": {
     "repo": "Busta33777/gaming-center",
     "key": "MCowBQYDK2VwAyEAdmvoZ/tVrL2HZGuiI8wfvYciGHxGvv5VQNjXAuONQvo="
+  },
+  "share": {
+    "server": "https://gaming-center.gamingcenter.workers.dev"
   }
 }

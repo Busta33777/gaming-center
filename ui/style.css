@@ -3426,3 +3426,65 @@ button.nowupd:hover {
   gap: 14px;
   margin-bottom: 22px;
 }
+
+/* visiting */
+button.fp-n:hover b {
+  text-decoration: underline;
+}
+.fgc {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--at);
+}
+.panel.fshare {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin: 0 0 18px;
+}
+.fshare .btn {
+  flex: none;
+}
+.fsh {
+  margin: 0 0 16px;
+}
+.fsh .lnk {
+  margin-left: 8px;
+}
+.visit {
+  background: var(--bg);
+  font-family: var(--font), 'Segoe UI', sans-serif;
+}
+.visit :disabled {
+  opacity: 1;
+}
+.vbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-top: 14px;
+  padding: 11px 18px;
+}
+.vbar .acts {
+  margin: 0;
+}
+.vbar small {
+  margin-left: 8px;
+}
+.vsign {
+  max-width: 760px;
+  margin: 8vh auto 0;
+}
+.vsign h1 {
+  margin-bottom: 18px;
+}
+.askshare p {
+  margin: 12px 0;
+}

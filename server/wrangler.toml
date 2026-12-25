@@ -1,0 +1,18 @@
+# Settings for running the online service on Cloudflare Workers. See "The online part" in the main README.
+name = "gaming-center"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gaming-center"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[triggers]
+crons = ["17 4 * * *"]
+
+# No visitor logs are kept.
+[observability]
+enabled = false
