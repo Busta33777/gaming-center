@@ -8,6 +8,7 @@ const epic = require('./epic');
 const procs = require('./procs');
 const friends = require('./friends');
 const presence = require('./presence');
+const ach = require('./achievements');
 const { isCreator } = require('./creator');
 const P = require('./progress');
 const update = require('./update');
@@ -96,6 +97,8 @@ async function refresh() {
     steam: { found: st.found, name: !owner && posing(st.name) ? null : st.name, account: st.account, unnamed: st.unknown.length },
     epic: { found: ep.found, linked: ep.linked },
   };
+  ach.use(path.join(DATA, 'achievements'), st.account, steamPath);
+  for (const g of lib.games) if (g.store === 'steam') g.ach = ach.counts(g.id) || g.ach;
   loadJoined(st.account);
   if (st.unknown.length && !resolving) {
     resolving = true;
@@ -330,6 +333,26 @@ const steamId = v => {
   if (!/^\d{17}$/.test(v || '')) throw new Error('That friend could not be found.');
   return v;
 };
+
+// ---- achievements ----
+const steamGame = k => {
+  const g = game(k);
+  if (g.store !== 'steam') throw new Error('Epic Games doesn’t share achievements with other apps.');
+  return g;
+};
+// One game changed: pass on the new totals, and announce anything just unlocked.
+function achChanged(id, fresh) {
+  const g = lib.games.find(x => x.key === 'steam:' + id);
+  if (!g) return;
+  g.ach = ach.counts(id);
+  push('ach', { k: g.key, ach: g.ach, fresh });
+  if (fresh.length && g.ach?.got === g.ach?.total) achFilled();
+}
+// Finished games count towards the Perfectionist badge.
+function achFilled() {
+  change(() => null);
+  push('library', view());
+}
 
 // ---- opening things outside the app ----
 async function openStore(url) {
@@ -585,6 +608,9 @@ const api = {
       quitting = true;
       setTimeout(() => app.quit(), 700);
     }),
+  achAll: () => ach.overview(),
+  achSaved: k => ach.saved(steamGame(k).id),
+  achLoad: k => ach.load(steamGame(k).id),
   steamFriends: steamList,
   steamFriend: (id, what) =>
     openStore(what === 'chat' ? 'steam://friends/message/' + steamId(id) : 'steam://url/SteamIDPage/' + steamId(id)),
@@ -710,6 +736,12 @@ app.whenReady().then(async () => {
   create();
   applySettings();
   update.start(s => push('update', s));
+  ach.start({
+    games: () => lib.games.filter(g => g.store === 'steam' && g.kind === 'game'),
+    running: () => (steamRun ? String(steamRun) : null),
+    changed: achChanged,
+    filled: achFilled,
+  });
   // Watch for a game starting or stopping, then pick up the new playtime.
   setInterval(() => tick(), 5000);
   beat();

@@ -6,6 +6,6 @@ contextBridge.exposeInMainWorld('gc', {
     return r.ok;
   },
   on: (ch, fn) => {
-    if (['library', 'running', 'stuck', 'update', 'me'].includes(ch)) ipcRenderer.on(ch, (_, d) => fn(d));
+    if (['library', 'running', 'stuck', 'update', 'me', 'ach'].includes(ch)) ipcRenderer.on(ch, (_, d) => fn(d));
   },
 });

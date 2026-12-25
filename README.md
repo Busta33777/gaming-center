@@ -29,7 +29,7 @@ For some of this it runs two tools that come with Windows: `reg.exe` to look up 
 
 **What it connects to**
 
-- Steam: game names and pictures, and your public profile, friends list and status
+- Steam: game names and pictures, and your public profile, friends list, status and achievements
 - Epic: the list of free games and game pictures
 - GitHub: to check for updates and download them when you click Update
 
@@ -46,7 +46,7 @@ It never asks for your Steam or Epic password. It has no ads and no tracking, an
 | `tools/` | The script that signs a new version before it is posted |
 | `build/` | The app's icon and logo |
 
-Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/friends.js`](main/friends.js) reads your friends list, and [`main/main.js`](main/main.js) ties it all together.
+Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, and [`main/main.js`](main/main.js) ties it all together.
 
 ## Build it yourself
 

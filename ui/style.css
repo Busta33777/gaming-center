@@ -3248,3 +3248,181 @@ button.nowupd:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* achievements */
+.ai {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 9px;
+  background: var(--s2);
+  color: var(--mut);
+}
+.ai img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.ai.off img {
+  filter: brightness(0.7);
+}
+.ai.rare {
+  box-shadow: 0 0 0 2px #f2b84b;
+}
+.alist {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ach {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 14px;
+  border-radius: var(--rs);
+  background: var(--s1);
+  border: 1px solid var(--line);
+}
+.panel .ach {
+  background: var(--s2);
+}
+.panel .ai {
+  background: var(--line);
+}
+.an {
+  flex: 1;
+  min-width: 0;
+}
+.an b,
+.an small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ach p {
+  color: var(--mut);
+  font-size: 13px;
+}
+.ach .rr {
+  color: #f2b84b;
+}
+.as {
+  flex: none;
+  width: 124px;
+  text-align: right;
+  font-size: 13px;
+}
+.as b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.as .ic {
+  width: 14px;
+  height: 14px;
+}
+.as small {
+  display: block;
+}
+.ach:not(.got) .as b {
+  color: var(--mut);
+}
+.ach.got .as b {
+  color: var(--at);
+}
+#agl h3 em {
+  font-style: normal;
+}
+.panel.ahero {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 18px 0 14px;
+}
+.ahero .gr > b {
+  display: block;
+  font-size: 18px;
+}
+.apc {
+  flex: none;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(closest-side, var(--s1) 81%, transparent 83%),
+    conic-gradient(var(--a), var(--b) calc(var(--v) * 100%), color-mix(in srgb, #fff 13%, transparent) 0);
+}
+.fr-note.calm {
+  background: var(--s1);
+  border: 1px solid var(--line);
+}
+#act {
+  margin: 18px 0 24px;
+}
+.arec {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.arec .panel {
+  margin: 0;
+  padding: 11px 13px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.arec .panel:hover {
+  border-color: var(--at);
+}
+.arec .an > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agame small {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.agame.full .bar i {
+  background: #f2b84b;
+}
+.aicons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+}
+.aicons em {
+  font-style: normal;
+  color: var(--mut);
+}
+.aicons > span {
+  display: block;
+}
+.epn {
+  margin-top: 20px;
+}
+.toast.ach-t {
+  display: flex;
+  border-color: var(--a);
+}
+.ach-t small {
+  display: block;
+}
+
+.stts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}

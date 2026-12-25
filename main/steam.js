@@ -120,6 +120,8 @@ const inlineKey = b => p => {
   return s;
 };
 
+const readBin = b => parseBin(b, { i: 0 }, inlineKey(b));
+
 // Sharded format used by current Steam clients: appcache/appinfo/appinfo_XX.vdf
 function readShards(dir, out) {
   for (const f of fs.readdirSync(dir)) {
@@ -454,4 +456,16 @@ async function fetchJoined(steamId) {
 // The account number Steam is running with, or 0 when nobody is signed in.
 const activeUser = async () => parseInt(await regValue('HKCU\\Software\\Valve\\Steam\\ActiveProcess', 'ActiveUser'), 16) || 0;
 
-module.exports = { scan, activeUser, findSteam, runningAppId, resolveNames, parseJoined, fetchJoined, fetchAvatar, regValue, parseVdf };
+module.exports = {
+  scan,
+  activeUser,
+  findSteam,
+  runningAppId,
+  resolveNames,
+  parseJoined,
+  fetchJoined,
+  fetchAvatar,
+  regValue,
+  parseVdf,
+  readBin,
+};

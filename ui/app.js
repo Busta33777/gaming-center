@@ -48,6 +48,7 @@ const I = {
   gift: 'M3 9h18v4H3zM5 13h14v8H5zM12 9v12M12 9S9 3 6.500 5 9 9 12 9s8-2 5.500-4S12 9 12 9z',
   star: 'M12 3l2.700 5.800 6.300.8-4.600 4.400 1.200 6.300L12 17.200l-5.600 3.100 1.200-6.300L3 9.600l6.300-.8z',
   check: 'M4 12l5 6L20 6',
+  cup: 'M8 21h8M12 16v5M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4',
 };
 const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
 
@@ -366,11 +367,12 @@ function shell() {
     ['installed', 'disk', 'Installed', inst.length],
     ['packs', 'pack', 'Booster packs', sum.totalPacks],
     ['cards', 'cards', 'Cards & badges', sum.craftable.length],
+    ['achievements', 'cup', 'Achievements'],
     ['friends', 'user', 'Friends', SF.list.filter(f => f.state !== 'offline').length],
     ['stats', 'chart', 'Stats'],
     ['settings', 'gear', 'Settings'],
   ];
-  const cur = route.p === 'library' && F.inst === 'yes' ? 'installed' : route.p;
+  const cur = route.p === 'library' && F.inst === 'yes' ? 'installed' : route.p === 'ach' ? 'achievements' : route.p;
   $('#side').innerHTML = `<button class="brand" data-act="nav" data-p="home">${art.logo(34, 'sl')}<span>Gaming<br>Center</span></button>
     <div class="nav">${nav.map(([id, i, t, c]) => `<button data-act="nav" data-p="${id}" ${cur === id ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span>${c ? `<em>${c > 9999 ? '9k+' : n0(c)}</em>` : ''}</button>`).join('')}</div>
     <div class="quick">${
@@ -535,7 +537,255 @@ async function loadFriends() {
 setInterval(() => {
   if (route.p === 'friends' && !document.hidden) loadFriends();
 }, 60000);
+// ---- achievements ----
+// AC: totals for every game. AG: the full list of the games looked at so far.
+let AC = { games: {}, left: 0 },
+  acTab = 'all',
+  acq = '',
+  acTimer = null;
+const AG = {},
+  agBusy = new Set(),
+  shownHidden = new Set();
+let agTab = 'all',
+  agSort = 'new',
+  agq = '',
+  agGroup = '';
+const day = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const pctText = p => (p === null || p === undefined ? '' : `${p < 1 ? p.toFixed(1) : Math.round(p)}% of players have this`);
+const rare = a => a.pct !== null && a.pct !== undefined && a.pct < 10;
+const achPic = (a, got) =>
+  `<span class="ai ${got ? '' : 'off'} ${got && rare(a) ? 'rare' : ''}">${ic('cup')}${pic([got ? a.icon : a.gray || a.icon])}</span>`;
+const achGames = () => games().filter(g => g.ach?.total);
+const share = g => Math.floor((g.ach.got / g.ach.total) * 100);
+
+function achRow(g, a) {
+  const id = g.key + '|' + a.id,
+    secret = a.hidden && !a.got && !shownHidden.has(id);
+  const side = a.got
+    ? `<b>Unlocked</b><small>${a.at ? day(a.at) : ''}</small>`
+    : `<b>${ic('lock')}Locked</b>${a.max > 1 && a.now ? `<small>${n0(a.now)} of ${n0(a.max)}</small>${bar(a.now, a.max)}` : ''}`;
+  return `<li class="ach ${a.got ? 'got' : ''}">${achPic(a, a.got)}<div class="an"><b>${esc(a.name)}</b><p>${
+    secret
+      ? `Hidden until you unlock it. <button class="lnk" data-act="achshow" data-id="${esc(id)}" aria-label="Show what ${esc(a.name)} is">Show</button>`
+      : esc(a.desc)
+  }</p><small class="${rare(a) ? 'rr' : ''}">${rare(a) ? 'Rare: ' : ''}${pctText(a.pct)}</small></div><div class="as">${side}</div></li>`;
+}
+const achSorts = {
+  new: ['Newest and easiest', (a, b) => (a.got ? b.at - a.at : (b.pct || 0) - (a.pct || 0))],
+  rare: ['Rarest first', (a, b) => (a.pct ?? 101) - (b.pct ?? 101)],
+  name: ['Name', (a, b) => a.name.localeCompare(b.name, 'en', { numeric: true, sensitivity: 'base' })],
+  game: ['Game’s own order', () => 0],
+};
+function achListHtml() {
+  const g = G[route.k],
+    d = AG[route.k];
+  if (!g) return '';
+  if (!d)
+    return `<p class="mut">${agBusy.has(route.k) ? 'Getting the list from Steam' : 'The list couldn’t be loaded. Press Refresh to try again.'}</p>`;
+  if (!d.items.length) return '<p class="mut">This game has no achievements on Steam.</p>';
+  const q = agq.trim().toLowerCase();
+  const fits = a =>
+    (agTab === 'all' || (agTab === 'got') === a.got) &&
+    (!agGroup || String(a.group) === agGroup) &&
+    (!q || a.name.toLowerCase().includes(q) || ((a.got || !a.hidden) && a.desc.toLowerCase().includes(q)));
+  const l = d.items.filter(fits).sort(achSorts[agSort][1]);
+  const part = (t, x) =>
+    x.length ? `<section><h3>${t} <em>${x.length}</em></h3><ul class="alist">${x.map(a => achRow(g, a)).join('')}</ul></section>` : '';
+  const got = l.filter(a => a.got),
+    not = l.filter(a => !a.got);
+  return (
+    part('Unlocked', got) + part('Locked', not) ||
+    `<p class="mut">${q ? 'No achievements match that.' : agTab === 'got' ? 'Nothing unlocked here yet.' : 'Nothing left to unlock here.'}</p>`
+  );
+}
+function achTopHtml() {
+  const d = AG[route.k],
+    g = G[route.k];
+  if (!g || !d?.items.length) return '';
+  const got = d.items.filter(a => a.got).length,
+    n = d.items.length;
+  const notes = [
+    d.error && `${d.error} Showing the last saved list.`,
+    d.shared === false &&
+      g.minutes > 0 &&
+      'Steam isn’t sharing your unlocks, so some may be missing. In Steam, open Edit Profile, then Privacy Settings, and set Game details to Public.',
+  ].filter(Boolean);
+  return `<section class="panel ahero"><div class="apc" style="--v:${got / n}"><b>${Math.floor((got / n) * 100)}%</b></div><div class="gr"><b>${got === n ? 'All achievements unlocked' : `${n0(got)} of ${n0(n)} unlocked`}</b><small>${got === n ? `All ${n0(n)} are yours` : `${n0(n - got)} left to go`}${d.at ? `. Checked ${ago(d.at / 1000).toLowerCase()} at ${new Date(d.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : ''}</small>${bar(got, n)}</div></section>
+    ${notes.map(x => `<p class="fr-note">${esc(x)}</p>`).join('')}
+    <div class="tools"><div class="seg">${[
+      ['all', 'All', n],
+      ['got', 'Unlocked', got],
+      ['not', 'Locked', n - got],
+    ]
+      .map(([v, t, c]) => `<button data-act="agtab" data-v="${v}" aria-pressed="${agTab === v}">${t} ${n0(c)}</button>`)
+      .join('')}</div><span class="grow"></span>${
+      d.groups.length > 1
+        ? `<label class="sel"><span class="vh">Part of the game</span><select data-ag="group"><option value="">Whole game</option>${d.groups.map(x => `<option value="${x.id}" ${agGroup === String(x.id) ? 'selected' : ''}>${esc(x.name || 'Main game')}</option>`).join('')}</select></label>`
+        : ''
+    }<label class="sel"><span class="vh">Sort by</span><select data-ag="sort">${Object.entries(achSorts)
+      .map(([v, [t]]) => `<option value="${v}" ${agSort === v ? 'selected' : ''}>${t}</option>`)
+      .join('')}</select></label></div>`;
+}
+function redoAch() {
+  if (route.p === 'ach' && $('#agl')) {
+    $('#agt').innerHTML = achTopHtml();
+    $('#agl').innerHTML = achListHtml();
+  } else if (route.p === 'game' && $('#gach')) $('#gach').outerHTML = gameAch(G[route.k]);
+}
+// Shows the saved list at once, then asks Steam for the current one.
+async function loadAch(k, force) {
+  const g = G[k];
+  if (g?.store !== 'steam' || agBusy.has(k)) return;
+  if (!force && AG[k] && Date.now() - AG[k].at < 60000) return;
+  agBusy.add(k);
+  try {
+    if (!AG[k]) {
+      const s = await gc.call('achSaved', k);
+      if (s) {
+        AG[k] = s;
+        if (route.k === k) redoAch();
+      }
+    }
+    if (force || !AG[k] || Date.now() - AG[k].at > 60000) AG[k] = await gc.call('achLoad', k);
+  } catch (e) {
+    if (force) toast(esc(e.message), 'bad');
+  } finally {
+    agBusy.delete(k);
+    if (route.k === k) redoAch();
+  }
+}
+// The part on a game's own page: the newest unlocks and what is closest.
+function gameAch(g) {
+  const d = AG[g?.key];
+  if (!g || g.store !== 'steam' || g.kind !== 'game' || (d ? !d.items.length : !g.ach)) return '<div id="gach" hidden></div>';
+  const all = d?.items || [],
+    got = all.filter(a => a.got).sort(achSorts.new[1]),
+    next = all.filter(a => !a.got).sort((a, b) => (b.max ? b.now / b.max : 0) - (a.max ? a.now / a.max : 0) || (b.pct || 0) - (a.pct || 0));
+  const n = d ? all.length : g.ach.total,
+    have = d ? got.length : g.ach.got;
+  return `<section class="panel" id="gach"><div class="rh"><h2>Achievements</h2><button class="lnk" data-act="ach" data-k="${esc(g.key)}">See all ${n0(n)}</button></div><p class="mut">${have === n ? 'You have every one of them.' : `${n0(have)} unlocked, ${n0(n - have)} locked.`}</p>${bar(have, n)}
+    ${
+      got.length
+        ? `<div class="aicons">${got
+            .slice(0, 9)
+            .map(
+              a =>
+                `<span data-tip="${esc(`${a.name}${a.desc ? ': ' + a.desc : ''}`)}">${achPic(a, true)}<span class="vh">${esc(a.name)}</span></span>`,
+            )
+            .join('')}${got.length > 9 ? `<em>+${n0(got.length - 9)}</em>` : ''}</div>`
+        : ''
+    }
+    ${
+      next.length
+        ? `<h3>Next up</h3><ul class="alist">${next
+            .slice(0, 3)
+            .map(a => achRow(g, a))
+            .join('')}</ul>`
+        : ''
+    }</section>`;
+}
+async function loadAll() {
+  try {
+    AC = await gc.call('achAll');
+    if (route.p === 'achievements') redoAll();
+  } catch {
+    /* the totals already on screen stay */
+  }
+}
+function redoAll() {
+  if (!$('#acl')) return;
+  const f = document.activeElement?.closest('#act button,#acl button'),
+    where =
+      f &&
+      `${f.closest('#act') ? '#act' : '#acl'} [data-act="${f.dataset.act}"]${f.dataset.k ? `[data-k="${f.dataset.k}"]` : `[data-v="${f.dataset.v}"]`}`;
+  $('#act').innerHTML = allTopHtml();
+  $('#acl').innerHTML = allListHtml();
+  if (where) $(where)?.focus({ preventScroll: true });
+}
+function allTopHtml() {
+  const l = achGames(),
+    got = l.reduce((a, g) => a + g.ach.got, 0),
+    tot = l.reduce((a, g) => a + g.ach.total, 0),
+    begun = l.filter(g => g.ach.got),
+    done = begun.filter(g => g.ach.got >= g.ach.total).length,
+    rares = l.reduce((a, g) => a + (AC.games[g.id]?.rare || 0), 0);
+  const all = games().filter(g => g.store === 'steam').length;
+  const recent = l
+    .flatMap(g => (g.store === 'steam' ? AC.games[g.id]?.recent || [] : []).map(a => ({ g, a })))
+    .sort((x, y) => y.a.at - x.a.at)
+    .slice(0, 12);
+  const box = (v, t) => `<div class="panel stt"><b>${v}</b><small>${t}</small></div>`;
+  return `${AC.left ? `<p class="fr-note calm">Getting your lists from Steam: ${n0(Math.max(0, all - AC.left))} of ${n0(all)} games. This happens in the background, and it waits while you play.</p>` : ''}
+    <div class="stts">${box(n0(got), `unlocked of ${n0(tot)}`)}${box(n0(done), done === 1 ? 'game at 100%' : 'games at 100%')}${box(begun.length ? Math.floor((begun.reduce((a, g) => a + g.ach.got / g.ach.total, 0) / begun.length) * 100) + '%' : '0%', 'average in games you’ve started')}${box(n0(rares), 'rare ones, held by under 10% of players')}</div>
+    ${recent.length ? `<section class="row"><div class="rh"><h2>Latest unlocks</h2></div><div class="arec">${recent.map(({ g, a }) => `<button class="panel" data-act="ach" data-k="${esc(g.key)}">${achPic(a, true)}<span class="an"><b>${esc(a.name)}</b><small>${esc(g.name)}</small><small>${day(a.at)}</small></span></button>`).join('')}</div></section>` : ''}`;
+}
+const acTabs = {
+  all: ['All games', () => true],
+  part: ['In progress', g => g.ach.got && g.ach.got < g.ach.total],
+  done: ['Complete', g => g.ach.got >= g.ach.total],
+  none: ['Not started', g => !g.ach.got],
+};
+function allListHtml() {
+  const q = acq.trim().toLowerCase(),
+    all = achGames();
+  const l = all
+    .filter(g => acTabs[acTab][1](g) && (!q || g.name.toLowerCase().includes(q)))
+    .sort((a, b) => !!b.ach.got - !!a.ach.got || b.last - a.last || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+  return `<div class="tools"><div class="seg">${Object.entries(acTabs)
+    .map(([v, [t, f]]) => `<button data-act="actab" data-v="${v}" aria-pressed="${acTab === v}">${t} ${n0(all.filter(f).length)}</button>`)
+    .join('')}</div></div>${
+    l.length
+      ? `<div class="sets">${l
+          .map(
+            g =>
+              `<button class="panel sett agame ${g.ach.got >= g.ach.total ? 'full' : ''}" data-act="ach" data-k="${esc(g.key)}"><span class="stc">${pic([...g.art.head, ...g.art.hero])}</span><b>${esc(g.name)}</b>${bar(g.ach.got, g.ach.total)}<small>${n0(g.ach.got)} of ${n0(g.ach.total)}<span>${share(g)}%</span></small></button>`,
+          )
+          .join('')}</div>`
+      : `<p class="mut">${q ? 'No games match that.' : 'No games here yet.'}</p>`
+  }`;
+}
+// Sent whenever a game's achievements were read again. fresh holds anything unlocked just now.
+function gotAch({ k, ach, fresh }) {
+  const g = G[k];
+  if (!g) return;
+  g.ach = ach;
+  if (fresh.length) {
+    snd.unlock();
+    for (const a of fresh.slice(0, 3))
+      toast(
+        `${achPic({ ...a }, true)}<span><small>Achievement unlocked</small><b>${esc(a.name)}</b><small>${esc(a.desc || g.name)}</small></span>`,
+        'ach-t',
+        9000,
+      );
+    if (fresh.length > 3) toast(`And <b>${plural(fresh.length - 3, 'more achievement')}</b> in ${esc(g.name)}`, '', 9000);
+  }
+  if (AG[k] && !agBusy.has(k))
+    gc.call('achSaved', k)
+      .then(d => {
+        if (d) AG[k] = d;
+        if (route.k === k) redoAch();
+      })
+      .catch(() => {});
+  // While the whole library is being filled in this arrives every couple of seconds, so the big page is only redrawn now and then.
+  if (route.p !== 'achievements') return;
+  if (fresh.length) loadAll();
+  else
+    acTimer =
+      acTimer ||
+      setTimeout(() => {
+        acTimer = null;
+        loadAll();
+      }, 8000);
+}
 const pages = {
+  achievements() {
+    return `<div class="fhead"><h1>Achievements</h1><div class="acts"><label class="inp">${ic('search')}<input id="acq" value="${esc(acq)}" placeholder="Find a game" aria-label="Find a game"></label></div></div><div id="act">${allTopHtml()}</div><div id="acl">${allListHtml()}</div>${L.some(g => g.store === 'epic') ? '<p class="mut epn">These are your Steam games. Epic only shares achievements with apps you sign in to, so its games aren’t here.</p>' : ''}`;
+  },
+  ach() {
+    const g = G[route.k];
+    if (!g) return empty('Game not found', 'It may have been removed from your library.', '');
+    return `<div class="fhead"><h1>${esc(g.name)}</h1><div class="acts"><label class="inp">${ic('search')}<input id="agq" value="${esc(agq)}" placeholder="Find an achievement" aria-label="Find an achievement"></label><button class="btn" data-act="game" data-k="${esc(g.key)}">Game page</button><button class="btn" data-act="achload" data-k="${esc(g.key)}">${ic('refresh')}Refresh</button></div></div><div id="agt">${achTopHtml()}</div><div id="agl">${achListHtml()}</div>`;
+  },
   friends() {
     const p = P();
     return `<div class="fhead"><h1>Friends</h1><div class="acts"><label class="inp">${ic('search')}<input id="fq" value="${esc(fq)}" placeholder="Find a friend or game" aria-label="Find a friend or game"></label><button class="btn" data-act="sfload">${ic('refresh')}Refresh</button></div></div>
@@ -644,6 +894,7 @@ const pages = {
         <div class="acts"><button class="btn pri" data-act="open" data-k="${esc(g.key)}" ${pk ? '' : 'disabled'}>${ic('pack')}${pk ? `Open a pack (${n0(pk)} ready)` : 'No packs ready'}</button>${pk > 1 ? `<button class="btn" data-act="openmany" data-k="${esc(g.key)}">Open all ${n0(pk)}</button>` : ''}<button class="btn" data-act="craft" data-k="${esc(g.key)}" ${sum.craftable.includes(g.key) ? '' : 'disabled'}>Craft badge</button><button class="btn" data-act="buy" data-k="${esc(g.key)}" ${sum.gems >= sum.packCost ? '' : 'disabled'}>${ic('gem')}Buy a pack for ${sum.packCost}</button></div></section>`
           : ''
       }
+      ${gameAch(g)}
       <section class="panel"><h2>Your notes</h2><textarea id="notes" data-k="${esc(g.key)}" maxlength="4000" placeholder="Builds, passwords for doors, where you left off…" aria-label="Your notes">${esc(m.notes)}</textarea></section>
     </div><aside>
       <section class="panel"><h2>Progress</h2><div class="chips">${STATUS.map(([v, t]) => `<button data-act="status" data-k="${esc(g.key)}" data-v="${v}" aria-pressed="${m.status === v}">${t}</button>`).join('')}</div><div class="stars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map(i => `<button data-act="rate" data-k="${esc(g.key)}" data-v="${i}" class="${(m.rating || 0) >= i ? 'on' : ''}" aria-label="${i} out of 5">${ic('star')}</button>`).join('')}</div></section>
@@ -865,6 +1116,9 @@ function grid() {
 }
 const after = {
   library: grid,
+  achievements: loadAll,
+  ach: () => loadAch(route.k),
+  game: () => loadAch(route.k),
   friends: () => {
     if (!SF.loading && Date.now() - SF.at > 30000) loadFriends();
   },
@@ -1152,6 +1406,12 @@ const snd = {
     ),
   flip: r =>
     beep([[[330], [392, 494], [440, 554, 659], [523, 659, 784, 1047]][r].map((f, i) => [f, i * 0.07, 0.22])].flat(), 'triangle', 0.06),
+  unlock: () =>
+    beep([
+      [659, 0, 0.16],
+      [880, 0.09, 0.16],
+      [1175, 0.18, 0.45],
+    ]),
   level: () =>
     beep([
       [523, 0, 0.2],
@@ -1304,6 +1564,7 @@ function palList(q) {
     ['Booster packs', 'packs', 'pack'],
     ['Cards and badges', 'cards', 'cards'],
     ['Profile', 'profile', 'user'],
+    ['Achievements', 'achievements', 'cup'],
     ['Friends', 'friends', 'user'],
     ['Stats', 'stats', 'chart'],
     ['Settings', 'settings', 'gear'],
@@ -1418,6 +1679,29 @@ const actions = {
   game: d => {
     if (!$('#overlay').hidden) closeModal();
     go('game', { k: d.k });
+  },
+  ach: d => {
+    agTab = 'all';
+    agGroup = agq = '';
+    go('ach', { k: d.k });
+  },
+  achload: async d => {
+    await loadAch(d.k, true);
+    if (AG[d.k] && !AG[d.k].error) toast('Achievements updated.');
+  },
+  achshow(d) {
+    shownHidden.add(d.id);
+    redoAch();
+  },
+  agtab(d) {
+    agTab = d.v;
+    redoAch();
+    $(`#agt [data-v=${agTab}]`)?.focus();
+  },
+  actab(d) {
+    acTab = d.v;
+    redoAll();
+    $(`#acl [data-v=${acTab}]`)?.focus();
   },
   play,
   install: launch('install'),
@@ -1663,6 +1947,12 @@ document.addEventListener('input', e => {
   if (t.id === 'fq') {
     fq = t.value;
     $('#sfl').innerHTML = steamHtml();
+  } else if (t.id === 'acq') {
+    acq = t.value;
+    $('#acl').innerHTML = allListHtml();
+  } else if (t.id === 'agq') {
+    agq = t.value;
+    $('#agl').innerHTML = achListHtml();
   } else if (t.id === 'q') {
     F.q = t.value;
     grid();
@@ -1685,7 +1975,11 @@ document.addEventListener('change', async e => {
   const t = e.target,
     d = t.dataset;
   try {
-    if (d.f) {
+    if (d.ag) {
+      if (d.ag === 'sort') agSort = t.value;
+      else agGroup = t.value;
+      $('#agl').innerHTML = achListHtml();
+    } else if (d.f) {
       F[d.f] = t.value;
       draw(true);
     } else if (d.sort !== undefined) {
@@ -1763,6 +2057,7 @@ gc.on('running', l => {
 });
 gc.on('update', gotUpdate);
 gc.on('me', gotMe);
+gc.on('ach', gotAch);
 gc.on('stuck', ({ k, on }) => {
   if (!on) stuck.delete(k);
   else if (isRun(k)) {
