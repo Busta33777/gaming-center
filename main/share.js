@@ -49,8 +49,11 @@ async function call(method, where, body, auth = key()) {
     r = await fetch(URL_ + where, {
       method,
       redirect: 'error',
-      headers: { ...(auth ? { authorization: 'Bearer ' + auth } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
-      body: body && JSON.stringify(body),
+      headers: {
+        ...(auth ? { authorization: 'Bearer ' + auth } : {}),
+        ...(body ? { 'content-type': Buffer.isBuffer(body) ? 'application/gzip' : 'application/json' } : {}),
+      },
+      body: Buffer.isBuffer(body) ? body : body && JSON.stringify(body),
       signal: AbortSignal.timeout(15000),
     });
   } catch {
@@ -257,4 +260,10 @@ function start(f, h) {
   setInterval(() => touch(0), 300000);
 }
 
-module.exports = { start, touch, current, signIn, cancel, visit, here };
+// For phone.js, which keeps its own copy on the same service with the same key.
+async function asMe(method, where, body) {
+  needKey();
+  return call(method, where, body);
+}
+
+module.exports = { start, touch, current, signIn, cancel, visit, here, asMe, address: URL_, local: !!LOCAL };

@@ -5,6 +5,10 @@ compatibility_date = "2026-10-01"
 workers_dev = true
 preview_urls = false
 
+# The phone app's files. "node tools/phone.js" puts them together.
+[assets]
+directory = "./site"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "gaming-center"

@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12-25",
+    "changes": [
+      "New iPhone app, made to fit both screens of the iPhone Duo. It shows your Steam and Epic games, playtime, achievements, cards, badges and which Steam friends are online",
+      "Connect your phone in Settings, under iPhone app. The copy your phone uses is private, and disconnecting deletes it"
+    ]
+  },
+  {
     "version": "1.5.0",
     "date": "2026-12-24",
     "changes": [

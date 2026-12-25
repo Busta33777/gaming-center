@@ -1,0 +1,842 @@
+// Gaming Center on a phone. Shows the private copy that the PC app sends (see main/phone.js) and asks for friends live.
+// Folded there is one page at a time; opened up, a list sits on the left of the fold and whatever was picked on the right.
+import * as art from './art.js';
+import {
+  esc,
+  by,
+  n0,
+  hrs,
+  size,
+  plural,
+  ago,
+  ic,
+  DEF,
+  colors,
+  sceneOf,
+  pic,
+  hue,
+  levelMark,
+  badgeMark,
+  badgeNote,
+  avatarOf,
+  styledName,
+  bar,
+  cardOf,
+} from './look.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const STATUS = { playing: 'Playing', backlog: 'Backlog', beaten: 'Beaten', shelved: 'Shelved' };
+const NOW = { game: 'In a game', 'in-game': 'In a game', online: 'Online', away: 'Away', offline: 'Offline' };
+const TABS = [
+  ['home', 'Home', 'home'],
+  ['games', 'Games', 'lib'],
+  ['friends', 'Friends', 'user'],
+  ['awards', 'Awards', 'cup'],
+  ['me', 'Profile', 'star'],
+];
+const wide = matchMedia('(min-width: 700px)');
+
+let D = null, // what the PC sent
+  at = 0,
+  G = {},
+  A = null, // every achievement, loaded when first needed
+  F = { list: [], at: 0, me: null, live: false, error: '' },
+  HERE = {}, // friends who have a Gaming Center profile
+  offline = false;
+const VS = {}; // visited profiles
+
+// ---- talking to the service ----
+const DATA = 'gc-data';
+class Out extends Error {}
+async function ask(where, o) {
+  let r;
+  try {
+    r = await fetch('/phone/' + where, { credentials: 'same-origin', signal: AbortSignal.timeout(20000), ...o });
+  } catch {
+    throw new Error('No connection. Check your internet and try again.');
+  }
+  if (r.ok) return r;
+  const e = (await r.json().catch(() => ({}))).error || 'Something went wrong. Try again.';
+  throw Object.assign(r.status === 401 ? new Out(e) : new Error(e), { status: r.status });
+}
+const post = (where, body) => ask(where, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const unpack = r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
+// The last copy stays on the phone, so the app opens right away and still works without internet.
+async function load(part, have) {
+  const store = await caches.open(DATA),
+    k = '/phone/data?part=' + part;
+  const old = have ? null : await store.match(k);
+  if (old) return { at: +old.headers.get('x-at'), data: await unpack(old), saved: true };
+  const r = await ask(`data?part=${part}&since=${have || 0}`);
+  if (r.status === 204) return null;
+  await store.put(k, r.clone());
+  return { at: +r.headers.get('x-at'), data: await unpack(r) };
+}
+async function forget() {
+  await caches.delete(DATA);
+  D = A = null;
+  at = 0;
+  F = { list: [], at: 0, me: null, live: false, error: '' };
+  HERE = {};
+  for (const k of Object.keys(VS)) delete VS[k];
+}
+
+function take(x) {
+  D = x.data;
+  at = x.at;
+  G = Object.fromEntries(D.games.map(g => [g.key, { ...g, art: { cap: [], hero: [], logo: [], head: [], icon: [], ...g.art } }]));
+  if (!F.live && D.friends) F = { ...F, list: D.friends.list.map(f => ({ ...f, state: 'offline', game: '' })), at: D.friends.at };
+  const st = document.documentElement.style;
+  for (const [k, v] of Object.entries(colors(profile()))) st.setProperty(k, v);
+}
+let busy = false;
+async function refresh(by_hand) {
+  if (busy) return;
+  busy = true;
+  document.body.classList.add('busy');
+  try {
+    const x = await load('main', at || 1);
+    if (x) {
+      take(x);
+      A = null;
+    }
+    offline = false;
+    if (x) draw(true);
+    await getFriends();
+    if (by_hand) say(x ? 'Updated' : 'Everything is up to date');
+  } catch (e) {
+    if (e instanceof Out) {
+      await forget();
+      return welcome('This phone isn’t connected any more. Get a new code from Gaming Center on your PC.');
+    }
+    offline = !e.status;
+    if (by_hand || !D) say(e.message);
+    draw(true);
+  } finally {
+    busy = false;
+    document.body.classList.remove('busy');
+  }
+}
+async function getFriends() {
+  try {
+    const l = await (await ask('friends')).json();
+    F = { list: l.list, at: l.at, me: l.me, live: true, error: '' };
+  } catch (e) {
+    if (e instanceof Out) throw e;
+    F = { ...F, me: null, live: false, error: e.message, list: F.list.map(f => ({ ...f, state: 'offline', game: '' })) };
+  }
+  draw(true);
+  if (!F.list.length) return;
+  const r = await post('here', { ids: F.list.map(f => f.id) })
+    .then(x => x.json())
+    .catch(() => null);
+  if (r) {
+    HERE = Object.fromEntries(r.people.map(p => [p.id, p]));
+    if (['friends', 'home'].includes(route().tab)) draw(true);
+  }
+}
+let achJob = null;
+const getAch = () =>
+  (achJob =
+    achJob ||
+    (async () => {
+      let x = await load('ach');
+      if (x.saved) x = (await load('ach', x.at).catch(() => null)) || x;
+      A = x.data.games;
+    })()
+      .catch(e => {
+        A = { error: e.message };
+      })
+      .finally(() => {
+        achJob = null;
+        draw(true);
+      }));
+
+// ---- where we are ----
+// The address holds the page, so the phone's own swipe back works: #games/game~steam:730
+function route() {
+  const [tab, rest = ''] = location.hash.slice(1).split('/');
+  const [kind, id] = rest.split('~').map(decodeURIComponent);
+  return { tab: TABS.some(t => t[0] === tab) ? tab : 'home', kind: kind || '', id: id || '' };
+}
+const to = (tab, kind, id) => `#${tab}${kind ? `/${kind}${id ? '~' + encodeURIComponent(id) : ''}` : ''}`;
+const link = (kind, id) => `href="${esc(to(route().tab, kind, id))}"`;
+
+// ---- small pieces ----
+const profile = () => ({ ...DEF, name: 'Player', ...D.profile });
+const games = () => Object.values(G).filter(g => g.kind === 'game');
+const recent = () =>
+  games()
+    .filter(g => g.last)
+    .sort((a, b) => b.last - a.last);
+const most = () =>
+  games()
+    .filter(g => g.minutes)
+    .sort((a, b) => b.minutes - a.minutes);
+const cap = g => `<div class="cap" style="--h:${hue(g.name)}"><b>${esc(g.name)}</b>${pic([...g.art.cap, ...g.art.head])}</div>`;
+const thumb = g => `<span class="lc">${pic([...g.art.head, ...g.art.cap])}</span>`;
+const store = g => (g.store === 'steam' ? 'Steam' : 'Epic Games');
+const dot = s => `<i class="sd s-${s === 'in-game' ? 'game' : s}" aria-hidden="true"></i>`;
+const pct = a => Math.floor((a.got / a.total) * 100);
+const face = f =>
+  `<span class="fp-av s-${f.state}" style="--h:${hue(f.name)}"><span>${esc([...f.name][0] || '?').toUpperCase()}${f.img ? pic([f.img]) : ''}</span>${dot(f.state)}</span>`;
+const box = (title, body, c = '') => `<section class="mbox ${c}">${title ? `<h2>${title}</h2>` : ''}${body}</section>`;
+const line = (g, note, h = link('game', g.key)) =>
+  `<a class="mline" ${h}>${thumb(g)}<span class="gr"><b>${esc(g.name)}</b><small>${note}</small></span></a>`;
+const seg = (name, now, l) =>
+  `<div class="seg mseg" role="group">${l.map(([v, t]) => `<button data-set="${name}" data-v="${v}" aria-pressed="${now === v}">${t}</button>`).join('')}</div>`;
+const time = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const when = t => (new Date(t).toDateString() === new Date().toDateString() ? time(t) : `${ago(t / 1000).toLowerCase()}`);
+const myFace = s =>
+  avatarOf(profile(), D.pictures?.avatar ? `<img src="${esc(D.pictures.avatar)}" alt="">` : art.avatarSvg(profile().avatar), s);
+const synced = () => `<p class="msync">${offline ? 'No connection. ' : ''}Last change from your PC: ${when(at)}</p>`;
+
+// ---- lists: the left side of the fold ----
+const U = { q: '', store: 'all', sort: 'last', view: 'grid', only: '', fq: '', aw: 'close', at: 'all' };
+const SORTS = { last: 'Recently played', minutes: 'Most played', name: 'Name', ach: 'Achievements', rating: 'Your rating' };
+function found() {
+  const q = U.q.trim().toLowerCase(),
+    c = U.only.startsWith('c:') ? D.collections[+U.only.slice(2)]?.games : null;
+  return games()
+    .filter(
+      g =>
+        (U.store === 'all' || g.store === U.store) &&
+        (!q || g.name.toLowerCase().includes(q)) &&
+        (!U.only ||
+          (c
+            ? c.includes(g.key)
+            : U.only === 'installed'
+              ? g.installed
+              : U.only === 'fav'
+                ? g.fav
+                : U.only === 'new'
+                  ? !g.minutes
+                  : g.status === U.only)),
+    )
+    .sort(
+      {
+        last: (a, b) => b.last - a.last || b.minutes - a.minutes,
+        minutes: (a, b) => b.minutes - a.minutes,
+        name: (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base', numeric: true }),
+        ach: (a, b) => (b.ach ? b.ach.got / b.ach.total : -1) - (a.ach ? a.ach.got / a.ach.total : -1) || b.minutes - a.minutes,
+        rating: (a, b) => (b.rating || 0) - (a.rating || 0) || b.minutes - a.minutes,
+      }[U.sort],
+    );
+}
+function gamesList() {
+  const l = found();
+  if (!l.length) return '<p class="mnone">No games match that.</p>';
+  if (U.view === 'grid')
+    return `<div class="mgrid">${l.map(g => `<a ${link('game', g.key)} data-k="${esc(g.key)}" aria-label="${esc(g.name)}, ${hrs(g.minutes)}">${cap(g)}${g.installed ? `<i class="mon" title="Installed">${ic('check')}</i>` : ''}<small>${hrs(g.minutes)}</small></a>`).join('')}</div>`;
+  return `<div class="mlist">${l.map(g => line(g, `${store(g)} · ${hrs(g.minutes)}${g.ach ? ` · ${pct(g.ach)}%` : ''}`)).join('')}</div>`;
+}
+const friendRow = f =>
+  `<a class="mline" ${link('friend', f.id)}>${face(f)}<span class="gr"><b>${esc(f.name)}</b><small class="s-${f.state}">${f.state === 'game' ? `Playing ${esc(f.game || 'a game')}` : F.live ? NOW[f.state] : 'Status unknown'}</small></span>${HERE[f.id] ? `<em class="mgc">${art.logo(14, 'h' + f.id)}${n0(HERE[f.id].level)}</em>` : ''}</a>`;
+function friendsList() {
+  const q = U.fq.trim().toLowerCase(),
+    l = F.list
+      .filter(f => !q || f.name.toLowerCase().includes(q) || f.game.toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+  if (!l.length)
+    return `<p class="mnone">${q ? 'No friends match that.' : F.at ? 'No friends on this Steam account yet.' : 'Getting your friends from Steam'}</p>`;
+  if (!F.live) return `<div class="mlist">${l.map(friendRow).join('')}</div>`;
+  return [
+    ['game', 'Playing now'],
+    ['online', 'Online'],
+    ['offline', 'Offline'],
+  ]
+    .map(([s, t]) => {
+      const x = l.filter(f => f.state === s);
+      return x.length ? `<h3>${t} <em>${x.length}</em></h3><div class="mlist">${x.map(friendRow).join('')}</div>` : '';
+    })
+    .join('');
+}
+const achGames = () => games().filter(g => g.ach?.total);
+function awardsList() {
+  const l = achGames();
+  const pick = {
+    close: l.filter(g => g.ach.got && g.ach.got < g.ach.total).sort((a, b) => b.ach.got / b.ach.total - a.ach.got / a.ach.total),
+    last: l.filter(g => g.last).sort((a, b) => b.last - a.last),
+    done: l.filter(g => g.ach.got === g.ach.total).sort((a, b) => b.ach.total - a.ach.total),
+  }[U.aw];
+  return pick.length
+    ? `<div class="mlist">${pick
+        .slice(0, 150)
+        .map(
+          g =>
+            `<a class="mline" ${link('game', g.key)}>${thumb(g)}<span class="gr"><b>${esc(g.name)}</b>${bar(g.ach.got, g.ach.total)}</span><small>${n0(g.ach.got)} / ${n0(g.ach.total)}</small></a>`,
+        )
+        .join('')}</div>`
+    : `<p class="mnone">${U.aw === 'done' ? 'No game is at 100% yet.' : 'Nothing here yet.'}</p>`;
+}
+const unlock = a =>
+  `<a class="mline" ${link('game', a.k)}><span class="ai ${a.pct !== null && a.pct < 10 ? 'rare' : ''}">${ic('cup')}${pic([a.icon])}</span><span class="gr"><b>${esc(a.name)}</b><small>${esc(G[a.k]?.name || '')}</small></span><small>${ago(a.at)}</small></a>`;
+const lists = {
+  home() {
+    const r = recent(),
+      p = profile(),
+      playing = F.list.filter(f => f.state === 'game'),
+      on = F.list.filter(f => f.state === 'online'),
+      g = r[0];
+    const state = F.live && F.me ? `<small class="mst">${dot(F.me)}${NOW[F.me]}</small>` : '';
+    return `<header class="mhi"><a href="#me" aria-label="Your profile">${myFace(54)}</a><div class="gr"><h1>${esc(p.name)}</h1>${state || `<small>Level ${n0(D.sum.level)}</small>`}</div>${reload()}<a href="#me" aria-label="Level ${D.sum.level}">${levelMark(D.sum.level, 48)}</a></header>
+      ${g ? `<a class="mhero" ${link('game', g.key)}>${pic([...g.art.hero, ...g.art.head])}<span><small>Last played ${ago(g.last).toLowerCase()}</small><b>${esc(g.name)}</b><small>${hrs(g.minutes)}</small></span></a>` : ''}
+      ${
+        playing.length + on.length
+          ? box(
+              `Friends online <em>${playing.length + on.length}</em>`,
+              `<div class="mlist">${[...playing, ...on].slice(0, 4).map(friendRow).join('')}</div>${playing.length + on.length > 4 ? '<a class="mmore" href="#friends">See everyone</a>' : ''}`,
+            )
+          : F.live
+            ? box('Friends', '<p class="mut">Nobody is online right now.</p>')
+            : ''
+      }
+      ${
+        r.length > 1
+          ? `<section class="mrow"><h2>Recently played</h2><div>${r
+              .slice(1, 13)
+              .map(x => `<a ${link('game', x.key)} aria-label="${esc(x.name)}">${cap(x)}<small>${ago(x.last)}</small></a>`)
+              .join('')}</div></section>`
+          : ''
+      }
+      ${D.latest.length ? box('Latest achievements', `<div class="mlist">${D.latest.slice(0, 5).map(unlock).join('')}</div>`) : ''}
+      ${D.sum.totalPacks ? box('', `<p class="mpk">${ic('pack')}<span><b>${plural(D.sum.totalPacks, 'booster pack')} ready</b><small>Open them in Gaming Center on your PC</small></span></p>`) : ''}${synced()}`;
+  },
+  games() {
+    const has = v => games().some(g => g.status === v);
+    const opts = [
+      ['', 'All games'],
+      ['installed', 'Installed'],
+      ['fav', 'Favorites'],
+      ['new', 'Never played'],
+      ...Object.entries(STATUS).filter(([v]) => has(v)),
+      ...D.collections.map((c, i) => ['c:' + i, c.name]),
+    ];
+    const n = s => games().filter(g => g.store === s).length;
+    return `<header class="mtop"><h1>Games</h1><span class="gr"></span>${reload()}<button class="btn ico" data-set="view" data-v="${U.view === 'grid' ? 'list' : 'grid'}" aria-label="Show as ${U.view === 'grid' ? 'a list' : 'covers'}">${ic(U.view === 'grid' ? 'list' : 'lib')}</button></header>
+      <label class="mfind">${ic('search')}<input type="search" id="gq" placeholder="Search ${n0(games().length)} games" value="${esc(U.q)}" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Search your games"></label>
+      ${seg('store', U.store, [
+        ['all', 'All'],
+        ['steam', `Steam ${n0(n('steam'))}`],
+        ['epic', `Epic ${n0(n('epic'))}`],
+      ])}
+      <div class="mpick"><label><span class="vh">Show</span><select data-sel="only">${opts.map(([v, t]) => `<option value="${esc(v)}" ${U.only === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label><label><span class="vh">Sort by</span><select data-sel="sort">${Object.entries(
+        SORTS,
+      )
+        .map(([v, t]) => `<option value="${v}" ${U.sort === v ? 'selected' : ''}>${t}</option>`)
+        .join('')}</select></label></div><div id="glist">${gamesList()}</div>`;
+  },
+  friends: () =>
+    `<header class="mtop"><h1>Friends</h1><span class="gr"></span>${reload()}</header>${F.error ? `<p class="mnote">${esc(F.error)} Who’s online can’t be shown right now.</p>` : ''}
+      <label class="mfind">${ic('search')}<input type="search" id="fq" placeholder="Search friends" value="${esc(U.fq)}" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Search your friends"></label><div id="flist">${friendsList()}</div>${F.live ? `<p class="msync">From Steam at ${time(F.at)}</p>` : ''}`,
+  awards() {
+    const l = achGames(),
+      got = l.reduce((a, g) => a + g.ach.got, 0),
+      all = l.reduce((a, g) => a + g.ach.total, 0),
+      done = l.filter(g => g.ach.got === g.ach.total).length;
+    if (!all) return `<header class="mtop"><h1>Awards</h1></header><p class="mnone">No achievements from Steam yet.</p>`;
+    return `<header class="mtop"><h1>Awards</h1><span class="gr"></span>${reload()}</header><div class="mnums"><div><b>${n0(got)}</b><small>unlocked</small></div><div><b>${n0(all - got)}</b><small>still locked</small></div><div><b>${n0(done)}</b><small>${done === 1 ? 'game' : 'games'} at 100%</small></div></div>
+      ${D.latest.length ? box('Latest', `<div class="mlist">${D.latest.slice(0, 4).map(unlock).join('')}</div>`) : ''}
+      ${seg('aw', U.aw, [
+        ['close', 'Closest to 100%'],
+        ['last', 'Last played'],
+        ['done', 'Finished'],
+      ])}<div id="alist">${awardsList()}</div><p class="msync">Epic Games doesn’t share achievements with other apps.</p>`;
+  },
+  me() {
+    const row = (k, i, t, d) => `<a class="mline mgo" ${link(k)}>${ic(i)}<span class="gr"><b>${t}</b><small>${d}</small></span></a>`;
+    const links = `<div class="mbox mlist">${row('stats', 'chart', 'Playtime stats', `${n0(most().reduce((a, g) => a + g.minutes, 0) / 60)} hours in all`)}${row('cards', 'cards', 'Cards', `${n0(D.totals.cards)} found, ${plural(D.totals.crafted, 'badge')} crafted`)}${row('badges', 'cup', 'Badges', plural(D.sum.badges.filter(b => b.tier).length, 'badge'))}${row('settings', 'gear', 'This phone', 'Connection and privacy')}</div>`;
+    return person({ ...mine(), links }) + synced();
+  },
+};
+const reload = () => `<button class="btn ico mre" data-act="refresh" aria-label="Refresh">${ic('refresh')}</button>`;
+
+// ---- profiles: mine and other people's ----
+const mine = () => ({
+  p: profile(),
+  sum: D.sum,
+  G,
+  cards: D.cards,
+  foils: D.foils,
+  crafted: D.crafted,
+  totals: D.totals,
+  owner: D.owner,
+  stats: { games: games().length, minutes: games().reduce((a, g) => a + g.minutes, 0) },
+  face: D.pictures?.avatar,
+  back: D.pictures?.background,
+  state: F.me,
+});
+const allCards = c =>
+  ['foils', 'cards']
+    .flatMap(src =>
+      Object.entries(c[src]).flatMap(([k, a]) =>
+        c.G[k]
+          ? a
+              .map((n, i) => ({ k, i, n, foil: src === 'foils', v: [5, 5, 10, 10, 25, 100][i] * (src === 'foils' ? 3 : 1) }))
+              .filter(x => x.n)
+          : [],
+      ),
+    )
+    .sort((a, b) => b.v - a.v || c.G[b.k].minutes - c.G[a.k].minutes);
+const cardRow = (c, l) => `<div class="mcards">${l.map(x => cardOf(c.G[x.k], x.i, { foil: x.foil, count: x.n })).join('')}</div>`;
+// A game somebody else plays opens my own page for it if I have it too.
+const lineOf = (c, g, note) =>
+  G[g.key] ? line(g, note) : `<div class="mline">${thumb(g)}<span class="gr"><b>${esc(g.name)}</b><small>${note}</small></span></div>`;
+const shows = {
+  favorite(c) {
+    const g = c.G[c.p.favGame] || Object.values(c.G).sort((a, b) => b.minutes - a.minutes)[0];
+    return g
+      ? `<div class="mhero">${pic([...g.art.hero, ...g.art.head])}<span><small>Favorite game</small><b>${esc(g.name)}</b><small>${hrs(g.minutes)}${g.ach ? ` · ${g.ach.got} of ${g.ach.total} achievements` : ''}</small></span></div>`
+      : '';
+  },
+  stats: c =>
+    c.stats
+      ? `<div class="mnums four">${[
+          [c.stats.games, 'games'],
+          [c.stats.minutes / 60, 'hours'],
+          [c.totals.cards, 'cards'],
+          [c.totals.crafted, 'crafted'],
+        ]
+          .map(([a, b]) => `<div><b>${n0(a)}</b><small>${b}</small></div>`)
+          .join('')}</div>`
+      : '',
+  badges: c =>
+    box(
+      'Badges',
+      `<div class="brow">${c.sum.badges
+        .filter(b => b.tier)
+        .map(b => `<span title="${esc(b.name)}">${badgeMark(b, 58)}</span>`)
+        .join('')}</div>`,
+    ),
+  cards(c) {
+    const l = allCards(c).slice(0, 6);
+    return l.length ? box('Rarest cards', cardRow(c, l)) : '';
+  },
+  grid(c) {
+    const own = (c.p.favGrid || []).map(k => c.G[k]).filter(Boolean),
+      l = (own.length ? own : Object.values(c.G).filter(g => g.fav)).slice(0, 6);
+    return l.length ? box('Game shelf', `<div class="mgrid three">${l.map(g => `<div>${cap(g)}</div>`).join('')}</div>`) : '';
+  },
+  recent: c =>
+    some(
+      c,
+      'Recently played',
+      g => g.last,
+      (a, b) => b.last - a.last,
+      g => ago(g.last),
+    ),
+  top: c =>
+    some(
+      c,
+      'Most played',
+      g => g.minutes,
+      (a, b) => b.minutes - a.minutes,
+      g => hrs(g.minutes),
+    ),
+  achievements: c =>
+    some(
+      c,
+      'Achievements',
+      g => g.ach?.got,
+      (a, b) => b.ach.got / b.ach.total - a.ach.got / a.ach.total,
+      g => `${g.ach.got} of ${g.ach.total}`,
+    ),
+  crafted: c =>
+    some(
+      c,
+      'Crafted badges',
+      g => c.crafted[g.key],
+      (a, b) => c.crafted[b.key] - c.crafted[a.key],
+      g => `Level ${c.crafted[g.key]}`,
+    ),
+  note: c => (c.p.note ? box(esc(c.p.noteTitle || 'About me'), `<p class="bio">${esc(c.p.note)}</p>`) : ''),
+};
+function some(c, title, has, order, note) {
+  const l = Object.values(c.G)
+    .filter(g => g.kind === 'game' && has(g))
+    .sort(order)
+    .slice(0, 5);
+  return l.length ? box(title, `<div class="mlist">${l.map(g => lineOf(c, g, note(g))).join('')}</div>`) : '';
+}
+function person(c) {
+  const p = c.p,
+    t = by(art.titles, p.title),
+    bg = p.backgroundGame && c.G[p.backgroundGame],
+    image = c.back ? `<img src="${esc(c.back)}" alt="">` : bg ? pic([...bg.art.hero, ...bg.art.head]) : '';
+  const vars = Object.entries({ ...colors(p), '--grad': 'linear-gradient(120deg, var(--a), var(--b))', '--rs': 'calc(var(--r) * 0.65)' })
+    .map(([k, v]) => `${k}:${v}`)
+    .join(';');
+  return `<div class="mper" style="${esc(vars)}"><header><div class="mbg">${sceneOf(p, image)}</div>${avatarOf(p, c.face ? pic([c.face]) : art.avatarSvg(p.avatar), 104)}
+    <div class="mpn">${styledName(p, 'h1')}${c.owner ? `<span class="creator cs-${esc(p.creatorStyle)}">${art.logo(15, 'ct')}<b>${esc(p.creatorText || 'CREATOR')}</b></span>` : ''}</div>
+    ${c.state ? `<small class="mst">${dot(c.state)}${c.playing ? `Playing ${esc(c.playing)}` : NOW[c.state]}</small>` : ''}${t && t.id !== 'none' ? `<span class="ttl">${esc(t.name)}</span>` : ''}${p.tagline ? `<p>${esc(p.tagline)}</p>` : ''}${p.mood || p.location ? `<p class="mut">${[p.mood, p.location].filter(Boolean).map(esc).join(' · ')}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
+    <div class="mlv">${levelMark(c.sum.level, 58)}<div class="gr"><b>Level ${n0(c.sum.level)}</b>${bar(c.sum.into, c.sum.need)}<small>${c.sum.max ? 'Max level' : `${n0(c.sum.into)} of ${n0(c.sum.need)} XP`}</small></div>${c.sum.badges.some(b => b.id === 'service') ? badgeMark(by(c.sum.badges, 'service'), 58) : ''}</div></header>
+    ${c.links || ''}${(p.showcases || []).map(s => shows[s]?.(c) || '').join('')}</div>`;
+}
+
+// ---- pages: the right side of the fold ----
+const open = {}; // hidden achievements the player asked to see
+function achRows(g) {
+  if (g.store !== 'steam') return '<p class="mut">Epic Games doesn’t share achievements with other apps.</p>';
+  if (!g.ach) return '<p class="mut">This game has no achievements on Steam, or your PC hasn’t checked it yet.</p>';
+  if (!A) {
+    getAch();
+    return '<p class="mut">Getting the achievements</p>';
+  }
+  const all = A[g.key];
+  if (A.error || !all) return `<p class="mut">${esc(A.error || 'Your PC hasn’t sent this game’s list yet.')}</p>`;
+  const l = all
+    .map(([name, desc, icon, got, when_, share, hidden, now, max], i) => ({
+      i,
+      name,
+      desc,
+      icon,
+      got,
+      at: when_,
+      pct: share,
+      hidden,
+      now,
+      max,
+    }))
+    .filter(a => U.at === 'all' || (U.at === 'got') === !!a.got)
+    .sort((a, b) => b.got - a.got || (a.got ? b.at - a.at : (b.pct || 0) - (a.pct || 0)));
+  return `${seg('at', U.at, [
+    ['all', 'All'],
+    ['got', `Unlocked ${n0(g.ach.got)}`],
+    ['not', `Locked ${n0(g.ach.total - g.ach.got)}`],
+  ])}<div class="mlist mach">${
+    l
+      .map(a => {
+        const id = g.key + a.i,
+          rare = a.pct !== null && a.pct < 10,
+          secret = a.hidden && !a.got && !open[id];
+        return `<div class="mline ${a.got ? 'got' : ''}"><span class="ai ${a.got ? '' : 'off'} ${a.got && rare ? 'rare' : ''}">${ic('cup')}${pic([a.icon])}</span><span class="gr"><b>${esc(a.name)}</b><p>${secret ? `Hidden until you unlock it. <button class="lnk" data-act="show" data-id="${esc(id)}">Show</button>` : esc(a.desc)}</p><small class="${rare ? 'rr' : ''}">${a.got ? `Unlocked${a.at ? ' ' + new Date(a.at * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}` : 'Locked'}${a.pct === null ? '' : ` · ${a.pct < 1 ? a.pct.toFixed(1) : Math.round(a.pct)}% of players`}</small>${!a.got && a.max > 1 && a.now ? bar(a.now, a.max) : ''}</span></div>`;
+      })
+      .join('') || '<p class="mut">Nothing here.</p>'
+  }</div>`;
+}
+const pages = {
+  game(k) {
+    const g = G[k];
+    if (!g) return ['', '<p class="mnone">That game isn’t in your library any more.</p>'];
+    const playing = F.list.filter(f => f.state === 'game' && f.game.toLowerCase() === g.name.toLowerCase()),
+      set = [0, 1, 2, 3, 4, 5].map(i => ({ i, n: (D.cards[k]?.[i] || 0) + (D.foils[k]?.[i] || 0), foil: !!D.foils[k]?.[i] })),
+      facts = [
+        g.installed && ['On your PC', `Installed${g.size ? `, ${size(g.size)}` : ''}`],
+        g.status && ['Your status', STATUS[g.status]],
+        g.rating && ['Your rating', `<span aria-label="${g.rating} of 5">${'★'.repeat(g.rating)}${'☆'.repeat(5 - g.rating)}</span>`],
+        D.sum.packs[k] && ['Booster packs', `${n0(D.sum.packs[k])} to open on your PC`],
+        D.crafted[k] && ['Crafted badge', `Level ${D.crafted[k]} of 5`],
+      ].filter(Boolean);
+    return [
+      g.name,
+      `<div class="mcover">${pic([...g.art.hero, ...g.art.head])}<div>${g.art.logo.length ? `<h1 class="vh">${esc(g.name)}</h1><span class="hl">${pic(g.art.logo)}</span>` : `<h1>${esc(g.name)}</h1>`}<span class="st ${g.store}">${store(g)}</span></div></div>
+      <div class="mnums"><div><b>${g.minutes ? hrs(g.minutes) : '0 h'}</b><small>played</small></div><div><b>${ago(g.last)}</b><small>last played</small></div><div><b>${g.ach ? pct(g.ach) + '%' : 'None'}</b><small>achievements</small></div></div>
+      ${playing.length ? box('Friends playing now', `<div class="mlist">${playing.map(friendRow).join('')}</div>`) : ''}
+      ${facts.length ? box('', `<dl class="mfacts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`) : ''}
+      ${g.notes ? box('Your notes', `<p class="bio">${esc(g.notes)}</p>`) : ''}
+      ${set.some(x => x.n) ? box(`Cards <em>${set.filter(x => x.n).length} of 6</em>`, `<div class="mcards">${set.map(x => cardOf(g, x.i, { foil: x.foil, count: x.n, off: !x.n })).join('')}</div>`) : ''}
+      ${box(`Achievements${g.ach ? ` <em>${n0(g.ach.got)} of ${n0(g.ach.total)}</em>` : ''}`, `${g.ach ? bar(g.ach.got, g.ach.total) : ''}<div id="agl">${achRows(g)}</div>`)}
+      ${g.store === 'steam' ? `<a class="btn mout" href="https://store.steampowered.com/app/${esc(g.key.split(':')[1])}" target="_blank" rel="noopener">${ic('shop')}Steam store page</a>` : ''}`,
+    ];
+  },
+  friend(id) {
+    const f = F.list.find(x => x.id === id);
+    if (!/^7656119\d{10}$/.test(id)) return ['', '<p class="mnone">That friend could not be found.</p>'];
+    const v = VS[id],
+      name = f?.name || 'Friend',
+      steam = `<a class="btn mout" href="https://steamcommunity.com/profiles/${id}" target="_blank" rel="noopener">${ic('user')}Steam profile</a>`;
+    if (!v || Date.now() - v.when > 60000) visit(id);
+    if (v?.c) {
+      const s = v.c.state,
+        g = Object.fromEntries(v.c.games.map(x => [x.key, x]));
+      return [
+        name,
+        person({
+          p: { ...DEF, ...s.profile },
+          sum: v.c.sum,
+          G: g,
+          cards: s.cards,
+          foils: s.foils,
+          crafted: s.badges,
+          totals: s.totals,
+          stats: v.c.stats,
+          owner: v.c.creator,
+          face: v.c.picture ? f?.img?.replace(/(_medium|_full)?\.jpg$/, '_full.jpg') : null,
+          state: F.live && f?.state,
+          playing: f?.state === 'game' && (f.game || 'a game'),
+        }) + `${steam}<p class="msync">Their profile changed ${ago(v.c.at / 1000).toLowerCase()}</p>`,
+      ];
+    }
+    const own = f?.game && games().find(g => g.name.toLowerCase() === f.game.toLowerCase());
+    return [
+      name,
+      `<div class="mper"><header class="plain">${f ? face(f) : ''}<h1>${esc(name)}</h1>${f && F.live ? `<small class="mst">${dot(f.state)}${f.state === 'game' ? `Playing ${esc(f.game || 'a game')}` : NOW[f.state]}</small>` : ''}</header>${own ? box('You have this game too', line(own, hrs(own.minutes))) : ''}${box('', `<p class="mut">${!v || v.busy ? 'Looking for their Gaming Center profile' : v.error ? esc(v.error) : `${esc(name)} isn’t on Gaming Center yet, or isn’t sharing a profile.`}</p>`)}</div>${steam}`,
+    ];
+  },
+  stats() {
+    const l = most(),
+      total = l.reduce((a, g) => a + g.minutes, 0),
+      of = s => games().filter(g => g.store === s),
+      mins = s => of(s).reduce((a, g) => a + g.minutes, 0),
+      top = l.slice(0, 10);
+    const chart = (rows, big) =>
+      `<div class="mbars">${rows.map(([n, v, h, note]) => `<${h ? `a ${h}` : 'div'}><span>${esc(n)}</span><b>${note}</b><i><i style="width:${big ? Math.max(1, (v / big) * 100) : 0}%"></i></i></${h ? 'a' : 'div'}>`).join('')}</div>`;
+    const never = games().filter(g => !g.minutes).length;
+    return [
+      'Playtime stats',
+      `<h1 class="mh">Playtime stats</h1><div class="mnums"><div><b>${n0(total / 60)}</b><small>hours</small></div><div><b>${n0(l.length)}</b><small>games played</small></div><div><b>${n0(never)}</b><small>never played</small></div></div>
+      ${box(
+        'Steam and Epic',
+        chart(
+          [
+            ['Steam', mins('steam'), '', `${n0(mins('steam') / 60)} h in ${plural(of('steam').length, 'game')}`],
+            ['Epic Games', mins('epic'), '', `${n0(mins('epic') / 60)} h in ${plural(of('epic').length, 'game')}`],
+          ],
+          Math.max(mins('steam'), mins('epic')),
+        ),
+      )}${box(
+        'Most played',
+        chart(
+          top.map(g => [g.name, g.minutes, link('game', g.key), hrs(g.minutes)]),
+          top[0]?.minutes,
+        ),
+      )}`,
+    ];
+  },
+  cards() {
+    const l = allCards(mine());
+    return [
+      'Cards',
+      `<h1 class="mh">Cards</h1><div class="mnums"><div><b>${n0(D.totals.cards)}</b><small>found</small></div><div><b>${n0(D.totals.crafted)}</b><small>crafted</small></div><div><b>${n0(D.sum.gems)}</b><small>gems</small></div></div>${l.length ? box('Rarest first', cardRow(mine(), l.slice(0, 60))) : '<p class="mnone">Open booster packs on your PC to find cards.</p>'}`,
+    ];
+  },
+  badges: () => [
+    'Badges',
+    `<h1 class="mh">Badges</h1><div class="mbox mlist">${D.sum.badges.map(b => `<div class="mline mbd">${badgeMark(b, 60)}<span class="gr"><b>${esc(b.name)}</b><small>${esc(badgeNote(b))}</small>${b.next ? bar(b.value, b.next) : ''}</span></div>`).join('')}</div>`,
+  ],
+  settings: () => [
+    'This phone',
+    `<h1 class="mh">This phone</h1>${box('Connection', `<p class="mut">Connected to your PC’s Gaming Center ${esc(D.app)}. New playtime, achievements and cards arrive while the PC app is open. Friends come straight from Steam, so they work even when your PC is off.</p><p class="mut">Last change from your PC: ${when(at)}.</p>`)}
+    ${box('Privacy', '<p class="mut">Only your own connected phones can open this copy of your library. It can look, but not change anything on your PC.</p>')}
+    <button class="btn mout" data-act="leave">Disconnect this phone</button><p class="msync">Not affiliated with Valve, Epic Games or Apple.</p>`,
+  ],
+};
+async function visit(id) {
+  if (VS[id]?.busy) return;
+  const had = VS[id];
+  VS[id] = { ...had, busy: true, when: Date.now() };
+  if (!had) delete VS[id].c;
+  const r = await ask('u/' + id)
+    .then(async x => ({ c: await x.json() }))
+    .catch(e => (e.status === 404 ? { none: true } : { error: e.message, c: had?.c }));
+  VS[id] = { ...r, when: Date.now() };
+  if (drawn.key === 'friend~' + id) draw(true);
+}
+
+// ---- drawing ----
+// Opened up, the right side is never empty: until something is picked it shows what makes sense for the list.
+function first(tab) {
+  if (tab === 'home') return recent()[0] && ['game', recent()[0].key];
+  if (tab === 'games') return found()[0] && ['game', found()[0].key];
+  if (tab === 'awards') return D.latest[0] && ['game', D.latest[0].k];
+  if (tab === 'me') return ['stats'];
+  const f = F.list.find(x => x.state === 'game') || F.list.find(x => HERE[x.id]) || F.list.find(x => x.state === 'online');
+  return f && ['friend', f.id];
+}
+let drawn = {};
+const put = (e, html) => {
+  if (e.dataset.html === html.length + html) return;
+  e.innerHTML = html;
+};
+function draw(keep) {
+  if (!D) return;
+  const r = route(),
+    list = $('#list'),
+    page = $('#page');
+  const pick = r.kind ? [r.kind, r.id] : wide.matches ? first(r.tab) : null;
+  document.body.className = `m tab-${r.tab} ${r.kind ? 'has-page' : ''} ${document.body.classList.contains('busy') ? 'busy' : ''}`;
+  $('#tabs').innerHTML = TABS.map(([id, t, i]) => {
+    const n = id === 'friends' ? F.list.filter(f => f.state !== 'offline').length : 0;
+    return `<a href="#${id}" ${r.tab === id ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span>${n ? `<em aria-label="${n} online">${n}</em>` : ''}</a>`;
+  }).join('');
+  // Typing in a search box must not lose its place when fresh data arrives.
+  const typing = list.contains(document.activeElement) && document.activeElement.matches('input');
+  if (drawn.tab !== r.tab || (keep && !typing)) {
+    const y = drawn.tab === r.tab ? list.scrollTop : 0;
+    const row = list.querySelector('.mrow > div')?.scrollLeft;
+    list.innerHTML = lists[r.tab]();
+    list.scrollTop = y;
+    if (row && drawn.tab === r.tab) list.querySelector('.mrow > div').scrollLeft = row;
+  } else if (typing) relist();
+  const key = pick?.join('~') || '';
+  if (keep || drawn.key !== key) {
+    const y = drawn.key === key ? page.scrollTop : 0;
+    const [title, html] = pick && pages[pick[0]] ? pages[pick[0]](pick[1]) : ['', '<p class="mnone">Pick something on the left.</p>'];
+    page.innerHTML = `${r.kind ? `<header class="mback"><button data-act="back" aria-label="Back">${ic('back')}</button><b>${esc(title)}</b></header>` : ''}<div class="mbody">${html}</div>`;
+    page.scrollTop = y;
+  }
+  drawn = { tab: r.tab, key, at: pick && to(r.tab, ...pick) };
+  mark();
+}
+// Opened up, the list shows what the right side belongs to.
+function mark() {
+  document.querySelectorAll('#list a').forEach(e => {
+    if (wide.matches && e.getAttribute('href') === drawn.at) e.setAttribute('aria-current', 'true');
+    else e.removeAttribute('aria-current');
+  });
+}
+function relist() {
+  if ($('#glist')) $('#glist').innerHTML = gamesList();
+  if ($('#flist')) $('#flist').innerHTML = friendsList();
+}
+let sayTimer = null;
+function say(t) {
+  const e = $('#say');
+  e.textContent = t;
+  e.hidden = false;
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => {
+    e.hidden = true;
+  }, 3500);
+}
+
+// ---- first time ----
+function welcome(note = '') {
+  const home = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  document.body.className = 'm out';
+  $('#page').innerHTML = $('#tabs').innerHTML = '';
+  drawn = {};
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+  const form = `<form id="pair"><label for="code">Code from your PC</label><input id="code" maxlength="9" placeholder="XXXX XXXX" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" required><p class="merr" role="alert">${esc(note)}</p><button class="btn pri big">Connect</button></form><p class="mut">On your PC, open Gaming Center, then Settings, then iPhone app, and press Connect a phone.</p>`;
+  $('#list').innerHTML = `<div class="mwel">${art.logo(96, 'wl')}<h1>Gaming Center</h1>${
+    home || !iphone
+      ? form
+      : `<p>Put it on your Home Screen first, so it opens like any other app.</p><ol><li>Tap the Share button in Safari.</li><li>Choose <b>Add to Home Screen</b>, then Add.</li><li>Open Gaming Center from your Home Screen and type the code from your PC.</li></ol><details><summary>Use it here in Safari instead</summary>${form}</details>`
+  }</div>`;
+}
+// Connected. The PC may still be sending the first copy, or be switched off for now.
+async function begin(joined) {
+  for (;;) {
+    try {
+      take(await load('main'));
+      break;
+    } catch (e) {
+      if (e instanceof Out || (e.status !== 404 && !joined)) throw e;
+      if (!$('.mwait')) {
+        document.body.className = 'm out';
+        $('#list').innerHTML =
+          `<div class="mwel mwait">${art.logo(96, 'wt')}<h1>Connected</h1><p role="status">Waiting for your PC to send your library. Keep Gaming Center open there.</p></div>`;
+      }
+      await new Promise(r => setTimeout(r, 2500));
+    }
+  }
+  draw();
+  refresh();
+}
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (e.target.id !== 'pair') return;
+  const b = $('#pair button'),
+    err = $('#pair .merr');
+  b.disabled = true;
+  err.textContent = '';
+  try {
+    await caches.delete(DATA);
+    await post('pair', { code: $('#code').value });
+    navigator.storage?.persist?.().catch(() => {});
+    history.replaceState(null, '', '#home');
+    await begin(true);
+  } catch (x) {
+    err.textContent = x.message;
+    b.disabled = false;
+  }
+});
+
+// ---- taps ----
+const actions = {
+  refresh: () => refresh(true),
+  back() {
+    // Straight to the list when this page was opened from outside.
+    if (history.state?.in) history.back();
+    else location.replace('#' + route().tab);
+  },
+  show(d) {
+    open[d.id] = true;
+    draw(true);
+  },
+  async leave(d, b) {
+    if (b.dataset.sure === undefined) {
+      b.dataset.sure = '';
+      b.textContent = 'Tap again to disconnect';
+      return;
+    }
+    await post('leave', {});
+    await forget();
+    history.replaceState(null, '', '#home');
+    welcome();
+  },
+};
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (a) {
+    e.preventDefault();
+    const h = a.getAttribute('href'),
+      was = route();
+    if (h === location.hash) return void $('#list').scrollTo({ top: 0, behavior: 'smooth' });
+    // With both sides showing, picking another thing on the left isn't a step to swipe back through.
+    const same = wide.matches && was.kind && h.startsWith(`#${was.tab}/`) && $('#list').contains(a);
+    history[same ? 'replaceState' : 'pushState']({ in: true }, '', h);
+    return void draw();
+  }
+  const b = e.target.closest('[data-act],[data-set]');
+  if (!b || b.disabled) return;
+  if (b.dataset.set) {
+    document.activeElement?.blur(); // Safari leaves the search box active, and a list being searched isn't redrawn
+    U[b.dataset.set] = b.dataset.v;
+    return void draw(true);
+  }
+  Promise.resolve()
+    .then(() => actions[b.dataset.act]?.(b.dataset, b))
+    .catch(x => say(x.message));
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'gq') U.q = e.target.value;
+  else if (e.target.id === 'fq') U.fq = e.target.value;
+  else if (e.target.id === 'code') {
+    const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    e.target.value = v.length > 4 ? `${v.slice(0, 4)} ${v.slice(4, 8)}` : v;
+    return;
+  } else return;
+  relist();
+  mark();
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset.sel) {
+    document.activeElement?.blur();
+    U[e.target.dataset.sel] = e.target.value;
+    draw(true);
+  }
+});
+addEventListener('popstate', () => draw());
+wide.addEventListener('change', () => draw(true)); // folding or opening the phone
+document.addEventListener('visibilitychange', () => !document.hidden && D && refresh());
+setInterval(() => !document.hidden && D && refresh(), 60000);
+
+// ---- start ----
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+(async () => {
+  const saved = await caches
+    .open(DATA)
+    .then(c => c.match('/phone/data?part=main'))
+    .catch(() => null);
+  if (saved) {
+    take({ at: +saved.headers.get('x-at'), data: await unpack(saved) });
+    draw();
+    return refresh();
+  }
+  try {
+    await begin();
+  } catch (e) {
+    welcome(e instanceof Out ? '' : e.message);
+  }
+})();

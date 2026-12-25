@@ -10,6 +10,7 @@ const friends = require('./friends');
 const presence = require('./presence');
 const ach = require('./achievements');
 const share = require('./share');
+const phone = require('./phone');
 const cards = require('./card');
 const { isCreator } = require('./creator');
 const P = require('./progress');
@@ -71,6 +72,7 @@ function normalize(s) {
 let timer = null;
 const save = () => {
   share.touch();
+  phone.touch();
   clearTimeout(timer);
   timer = setTimeout(flush, 250);
 };
@@ -215,8 +217,8 @@ const sum = () => P.summary(S, lib.games, owner, joined);
 function view() {
   return { lib, state: publicState(), sum: sum(), owner, service, me, running: runningKeys(), version: app.getVersion() };
 }
-// For everyone except the creator, tag settings are refused and "Creator" can't be used as a name, common look-alikes included.
-const posing = n => /c[\W_]*r[\W_]*[e3][\W_]*[a4@][\W_]*t[\W_]*[o0][\W_]*r/i.test(String(n || '').normalize('NFKC'));
+// For everyone except the creator, tag settings are refused and "Creator" can't be used as a name.
+const { posing } = cards;
 function allowed(p) {
   if (owner || !p || typeof p !== 'object') return p;
   const { creatorText, creatorStyle, ...rest } = p;
@@ -349,6 +351,42 @@ function shareCard() {
   return cards.build({ save: S, library: lib.games, sum: sum(), name: lib.steam.name, owner, version: app.getVersion(), games });
 }
 
+// ---- the phone app ----
+// The person's own pictures, made small enough to send. Remembered, because they rarely change.
+const shrunk = {};
+function small(kind, name, width) {
+  if (!name) return undefined;
+  if (shrunk[kind]?.name === name) return shrunk[kind].data;
+  let data;
+  try {
+    const f = path.join(USER, path.basename(name)),
+      i = nativeImage.createFromPath(f);
+    if (!i.isEmpty())
+      data = 'data:image/jpeg;base64,' + (i.getSize().width > width ? i.resize({ width }) : i).toJPEG(80).toString('base64');
+    else if (fs.statSync(f).size < 200000) data = `data:image/${path.extname(f).slice(1)};base64,` + fs.readFileSync(f).toString('base64');
+  } catch {
+    /* the phone shows the drawn one instead */
+  }
+  shrunk[kind] = { name, data };
+  return data;
+}
+function phoneData() {
+  if (!lib.games.length) return null;
+  const f = readJson(FRIENDS),
+    mine = f && f.account === lib.steam.account && Array.isArray(f.list) ? { at: f.at, list: f.list } : null;
+  return phone.build({
+    save: S,
+    library: lib.games,
+    sum: sum(),
+    name: lib.steam.name,
+    owner,
+    version: app.getVersion(),
+    friends: mine,
+    latest: ach.latest(60),
+    pictures: { avatar: small('avatar', S.profile.avatarFile, 320), background: small('background', S.profile.backgroundFile, 1280) },
+  });
+}
+
 // ---- achievements ----
 const steamGame = k => {
   const g = game(k);
@@ -363,6 +401,7 @@ function achChanged(id, fresh) {
   g.ach = ach.counts(id);
   push('ach', { k: g.key, ach: g.ach, fresh });
   share.touch();
+  phone.touch();
   if (fresh.length && g.ach?.got === g.ach?.total) achFilled();
 }
 // Finished games count towards the Perfectionist badge.
@@ -634,6 +673,10 @@ const api = {
   shareSignIn: () => share.signIn(),
   shareCancel: () => share.cancel(),
   shareHere: ids => share.here(ids),
+  phoneState: () => phone.current(),
+  phoneLook: () => phone.look(),
+  phoneConnect: () => phone.connect(),
+  phoneDisconnect: () => phone.disconnect(),
   visit: async who => {
     const r = await share.visit(who);
     const c = r && cards.clean(r.card, { creator: r.creator === true, banned: posing });
@@ -775,6 +818,16 @@ app.whenReady().then(async () => {
     card: shareCard,
     changed: s => push('share', s),
     focus: show,
+  });
+  phone.start(path.join(DATA, 'phone.json'), {
+    account: () => lib.steam.account || null,
+    data: phoneData,
+    games: () => lib.games.filter(g => g.store === 'steam' && !S.meta[g.key]?.hidden),
+    achDir: () => ach.folder(),
+    call: share.asMe,
+    changed: s => push('phone', s),
+    address: share.address ? share.address + '/app/' : '',
+    local: share.local,
   });
   ach.start({
     games: () => lib.games.filter(g => g.store === 'steam' && g.kind === 'game'),

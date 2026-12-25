@@ -1,8 +1,12 @@
-// The small online service behind "visit a friend". It keeps one profile per person and nothing else: no passwords, no email
+// The small online service behind "visit a friend" and the phone app. It keeps one shared profile per person and, only for people
+// who connected a phone, one private copy of their library that nobody but their own phone can open. No passwords, no email
 // addresses and no visitor logs. It runs on Cloudflare Workers with a D1 database (see schema.sql).
 //
 // Who somebody is comes from Steam's own sign-in page. After it, the browser is sent back to the Gaming Center that is running on
 // that same PC, which swaps a one-time code for a key. Only a hash of each key is kept here.
+import friends from '../main/friends.js';
+import cards from '../main/card.js';
+
 const STEAM = 'https://steamcommunity.com/openid/login';
 const MAX_CARD = 49152;
 const CODE_LIFE = 300000;
@@ -168,16 +172,165 @@ async function here(req, env) {
   return json({ people: r.results });
 }
 
+// ---- the phone app ----
+// The PC asks for a short code, the phone sends it back once, and gets a key of its own in a cookie that scripts can't read. That
+// key can only look: it can't change or delete a profile.
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0, O, 1, I or L
+const PAIR_LIFE = 600000;
+const PHONES_EACH = 5;
+const PARTS = { main: 1000000, ach: 1900000 };
+const COOKIE = '__Host-gc';
+const cookie = (v, age) => `${COOKIE}=${v}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Strict`;
+const setKey = k => cookie(k, 400 * 86400);
+function shortCode() {
+  let s = '';
+  while (s.length < 8) for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < 248 && s.length < 8) s += LETTERS[b % 31];
+  return s;
+}
+const phonesOf = async (env, me) =>
+  (await env.DB.prepare('SELECT at, used FROM phonekeys WHERE id = ? ORDER BY at').bind(me).all()).results;
+async function newCode(env, me) {
+  const code = shortCode(),
+    until = Date.now() + PAIR_LIFE;
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM pairs WHERE id = ?').bind(me),
+    env.DB.prepare('INSERT INTO pairs (hash, id, at) VALUES (?, ?, ?)').bind(await sha(code), me, Date.now()),
+  ]);
+  return json({ code, until });
+}
+async function putData(req, env, me, part) {
+  const max = PARTS[part];
+  if (!max) return no(400, 'Bad request.');
+  if (+req.headers.get('content-length') > max) return no(413, 'That’s too big.');
+  const b = await req.arrayBuffer(),
+    head = new Uint8Array(b, 0, Math.min(2, b.byteLength));
+  if (b.byteLength > max) return no(413, 'That’s too big.');
+  if (head[0] !== 0x1f || head[1] !== 0x8b) return no(400, 'Bad request.');
+  const phones = (await phonesOf(env, me)).length,
+    pair = await env.DB.prepare('SELECT 1 FROM pairs WHERE id = ? AND at > ?')
+      .bind(me, Date.now() - PAIR_LIFE)
+      .first();
+  // Without a phone to read it, nothing is kept.
+  if (!phones && !pair) return json({ phones: 0, kept: false });
+  await env.DB.prepare(
+    'INSERT INTO phonedata (id, part, data, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (id, part) DO UPDATE SET data = ?3, at = ?4',
+  )
+    .bind(me, part, b, Date.now())
+    .run();
+  return json({ phones, kept: true });
+}
+async function forget(env, me) {
+  await env.DB.batch(['phonedata', 'phonekeys', 'pairs'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE id = ?`).bind(me)));
+  return json({ gone: true });
+}
+async function pair(req, env) {
+  const b = await body(req, 200),
+    code = String(b?.code || '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 8) return no(400, 'That code should have 8 letters and numbers.');
+  const key = secret(),
+    mine = await sha(key),
+    used = await sha(code),
+    now = Date.now();
+  // All at once: a code works a single time, and there is no moment where the person has neither a code nor a phone.
+  const [made] = await env.DB.batch([
+    env.DB.prepare('INSERT INTO phonekeys (hash, id, at, used) SELECT ?1, id, ?2, ?2 FROM pairs WHERE hash = ?3 AND at > ?4').bind(
+      mine,
+      now,
+      used,
+      now - PAIR_LIFE,
+    ),
+    env.DB.prepare('DELETE FROM pairs WHERE hash = ?').bind(used),
+    env.DB.prepare(
+      'DELETE FROM phonekeys WHERE id = (SELECT id FROM phonekeys WHERE hash = ?1) AND hash NOT IN (SELECT hash FROM phonekeys WHERE id = (SELECT id FROM phonekeys WHERE hash = ?1) ORDER BY at DESC LIMIT ?2)',
+    ).bind(mine, PHONES_EACH),
+  ]);
+  if (!made.meta.changes) return no(403, 'That code didn’t work. Get a new one from Gaming Center on your PC.');
+  const r = json({ ok: true });
+  r.headers.append('set-cookie', setKey(key));
+  return r;
+}
+async function getData(url, env, me) {
+  const part = url.searchParams.get('part');
+  if (!PARTS[part]) return no(400, 'Bad request.');
+  const since = +url.searchParams.get('since') || 0;
+  const r = await env.DB.prepare('SELECT at FROM phonedata WHERE id = ? AND part = ?').bind(me, part).first();
+  if (!r) return no(404, 'Nothing has arrived from your PC yet.');
+  if (r.at === since) return new Response(null, { status: 204, headers: HEAD });
+  const d = await env.DB.prepare('SELECT data, at FROM phonedata WHERE id = ? AND part = ?').bind(me, part).first();
+  return new Response(new Uint8Array(d.data), { headers: { ...HEAD, 'content-type': 'application/gzip', 'x-at': String(d.at) } });
+}
+// Straight from the person's own public Steam page, so it works while their PC is off. Shared by their phones for a moment.
+const lists = new Map();
+async function steamNow(env, me) {
+  const had = lists.get(me);
+  if (had && Date.now() - had.at < 25000) return json(had);
+  try {
+    const [list, state] = await Promise.all([
+      friends.steamFriends(me),
+      friends.shownState(BigInt(me) - 76561197960265728n).catch(() => null),
+    ]);
+    const now = { at: Date.now(), me: state, list };
+    if (lists.size > 200) lists.clear();
+    lists.set(me, now);
+    return json(now);
+  } catch (e) {
+    return no(502, e.message);
+  }
+}
+async function visitClean(env, id) {
+  const r = await env.DB.prepare('SELECT card, at FROM people WHERE id = ?').bind(id).first();
+  if (!r) return no(404, 'No profile here.');
+  const creator = !!env.CREATOR_ID && id === env.CREATOR_ID,
+    c = cards.clean(JSON.parse(r.card), { creator, banned: cards.posing });
+  return c ? json({ ...c, at: r.at }) : no(404, 'No profile here.');
+}
+async function phone(req, env, url, at) {
+  // The cookie is only for the phone app's own pages.
+  if (req.method !== 'GET' && !['same-origin', null].includes(req.headers.get('sec-fetch-site'))) return no(403, 'Not allowed.');
+  if (at === 'POST /phone/pair') return pair(req, env);
+  const k = new RegExp(`(?:^|; )${COOKIE}=([0-9a-f]{64})(?:;|$)`).exec(req.headers.get('cookie') || '')?.[1],
+    hash = k && (await sha(k)),
+    row = hash && (await env.DB.prepare('SELECT id, used FROM phonekeys WHERE hash = ?').bind(hash).first());
+  if (!row) return no(401, 'This phone isn’t connected.');
+  const answer = async () => {
+    if (at === 'GET /phone/data') return getData(url, env, row.id);
+    if (at === 'GET /phone/friends') return steamNow(env, row.id);
+    if (at === 'POST /phone/here') return here(req, env);
+    if (at === 'POST /phone/leave') {
+      await env.DB.prepare('DELETE FROM phonekeys WHERE hash = ?').bind(hash).run();
+      if (!(await phonesOf(env, row.id)).length) await forget(env, row.id);
+      const r = json({ gone: true });
+      r.headers.append('set-cookie', cookie('', 0));
+      return r;
+    }
+    const id = /^GET \/phone\/u\/(7656119\d{10})$/.exec(at)?.[1];
+    return id ? visitClean(env, id) : no(404, 'Not found.');
+  };
+  const r = await answer();
+  if (Date.now() - row.used > 86400000 && at !== 'POST /phone/leave') {
+    await env.DB.prepare('UPDATE phonekeys SET used = ? WHERE hash = ?').bind(Date.now(), hash).run();
+    r.headers.append('set-cookie', setKey(k));
+  }
+  return r;
+}
+
 async function route(req, env) {
   const url = new URL(req.url),
     at = `${req.method} ${url.pathname}`;
   if (at === 'GET /')
-    return page('Gaming Center', 'This is where Gaming Center keeps the profiles people share. There’s nothing to see here in a browser.');
+    return page('Gaming Center', 'This is where Gaming Center keeps the profiles people share. The phone app is at /app/.');
   if (at === 'GET /login') return login(url, env);
   if (at === 'GET /back') return back(url, env);
   if (at === 'POST /token') return token(req, env);
+  if (url.pathname.startsWith('/phone/') && !['POST /phone/code', 'PUT /phone/data'].includes(at)) return phone(req, env, url, at);
   const me = await who(req, env);
   if (!me) return no(401, 'Sign in again.');
+  if (at === 'GET /phone') return json({ phones: await phonesOf(env, me) });
+  if (at === 'POST /phone/code') return newCode(env, me);
+  if (at === 'PUT /phone/data') return putData(req, env, me, url.searchParams.get('part'));
+  if (at === 'DELETE /phone') return forget(env, me);
   if (at === 'PUT /me') return put(req, env, me);
   if (at === 'DELETE /me') {
     await env.DB.prepare('DELETE FROM people WHERE id = ?').bind(me).run();
@@ -204,7 +357,14 @@ export default {
       env.DB.prepare('DELETE FROM codes WHERE at < ?').bind(now - CODE_LIFE),
       env.DB.prepare('DELETE FROM nonces WHERE at < ?').bind(now - 2 * CODE_LIFE),
       env.DB.prepare('DELETE FROM people WHERE at < ?').bind(now - KEEP),
-      env.DB.prepare('DELETE FROM keys WHERE at < ? AND id NOT IN (SELECT id FROM people)').bind(now - KEEP),
+      env.DB.prepare('DELETE FROM keys WHERE at < ? AND id NOT IN (SELECT id FROM people) AND id NOT IN (SELECT id FROM phonedata)').bind(
+        now - KEEP,
+      ),
+      env.DB.prepare('DELETE FROM pairs WHERE at < ?').bind(now - PAIR_LIFE),
+      env.DB.prepare('DELETE FROM phonekeys WHERE used < ?').bind(now - KEEP),
+      env.DB.prepare(
+        'DELETE FROM phonedata WHERE at < ? OR (id NOT IN (SELECT id FROM phonekeys) AND id NOT IN (SELECT id FROM pairs))',
+      ).bind(now - KEEP),
     ]);
   },
 };

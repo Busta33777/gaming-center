@@ -226,4 +226,7 @@ function clean(raw, { creator = false, banned = () => false } = {}) {
   };
 }
 
-module.exports = { build, clean };
+// Nobody but the creator can call themselves "Creator", common look-alikes included.
+const posing = n => /c[\W_]*r[\W_]*[e3][\W_]*[a4@][\W_]*t[\W_]*[o0][\W_]*r/i.test(String(n || '').normalize('NFKC'));
+
+module.exports = { build, clean, cleanProfile, image, str, posing };

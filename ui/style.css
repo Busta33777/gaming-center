@@ -4206,3 +4206,41 @@ button.fp-n:hover b {
   height: 100%;
   object-fit: cover;
 }
+
+/* connecting a phone */
+.phn {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-top: 10px;
+}
+.phn img {
+  border-radius: 10px;
+  background: #fff;
+  image-rendering: pixelated;
+}
+.phn ol {
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+}
+.sel-t {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.phc {
+  display: flex;
+  justify-content: center;
+  margin: 16px 0 10px;
+  padding: 12px;
+  border-radius: var(--rs);
+  background: var(--s2);
+  font:
+    700 34px/1.2 'Space Grotesk Variable',
+    monospace;
+  letter-spacing: 0.14em;
+  user-select: text;
+}
+.phc i {
+  width: 18px;
+}

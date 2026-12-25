@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.pem
 creator.json
+server/site/

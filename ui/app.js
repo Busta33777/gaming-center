@@ -1,58 +1,29 @@
 import * as art from './art.js';
 import { intros, introOf } from './intros.js';
+import {
+  esc,
+  by,
+  n0,
+  hrs,
+  size,
+  plural,
+  ago,
+  ic,
+  sceneOf,
+  pic,
+  hue,
+  levelMark,
+  badgeMark,
+  badgeNote,
+  avatarOf,
+  styledName,
+  bar,
+  cardOf,
+  colors,
+  DEF,
+} from './look.js';
 
 const $ = (s, r = document) => r.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const by = (l, id) => l.find(x => x.id === id);
-const n0 = n => Math.round(n).toLocaleString('en-US');
-const hrs = m =>
-  !m ? 'Not played' : m < 60 ? `${m} min` : `${(m / 60).toLocaleString('en-US', { maximumFractionDigits: m < 6000 ? 1 : 0 })} h`;
-const size = b => (!b ? '' : b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
-const plural = (n, w) => `${n0(n)} ${w}${n === 1 ? '' : 's'}`;
-function ago(t) {
-  if (!t) return 'Never';
-  const d = (Date.now() / 1000 - t) / 86400;
-  if (d < 1) return 'Today';
-  if (d < 2) return 'Yesterday';
-  if (d < 30) return `${Math.floor(d)} days ago`;
-  return new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', year: 'numeric', ...(d < 300 ? { day: 'numeric' } : {}) });
-}
-const I = {
-  home: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z',
-  lib: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
-  disk: 'M12 3v11m0 0l-4-4m4 4l4-4M4 17v4h16v-4',
-  pack: 'M5 7l7-4 7 4v10l-7 4-7-4zM5 7l7 4 7-4M12 11v10',
-  cards: 'M8 3h11v15H8zM8 6H5v15h11v-3',
-  user: 'M12 12a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM4 21c0-5 4-7 8-7s8 2 8 7',
-  chart: 'M4 21V10M10 21V4M16 21v-8M22 21H2',
-  gear: 'M12 15.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM19 12l2.500-1.500-2-3.500-2.800 1a7 7 0 0 0-2-1.200L14.200 4H9.800l-.5 2.800a7 7 0 0 0-2 1.200l-2.800-1-2 3.500L5 12l-2.500 1.500 2 3.500 2.800-1a7 7 0 0 0 2 1.200l.5 2.800h4.400l.5-2.800a7 7 0 0 0 2-1.200l2.800 1 2-3.500z',
-  play: 'M7 4l13 8-13 8z',
-  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5',
-  back: 'M15 5l-7 7 7 7',
-  refresh: 'M20 11a8 8 0 1 0-2 6M20 5v6h-6',
-  heart: 'M12 20S3 14.500 3 8.500A4.700 4.700 0 0 1 12 6.500 4.700 4.700 0 0 1 21 8.500C21 14.500 12 20 12 20z',
-  gem: 'M7 4h10l4 6-9 11L3 10zM3 10h18M9 10l3 11 3-11',
-  dice: 'M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01',
-  folder: 'M3 6h6l2 2h10v11H3z',
-  shop: 'M4 9h16l-1 11H5zM8 9V7a4 4 0 0 1 8 0v2',
-  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
-  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-  brush: 'M20 3L9 14M9 14c-4 0-3 6-7 6 4 3 10 1 10-3 0-2-1-3-3-3z',
-  list: 'M4 6h16M4 12h16M4 18h16',
-  x: 'M5 5l14 14M19 5L5 19',
-  stop: 'M6 6h12v12H6z',
-  chat: 'M4 5h16v11H10l-5 4v-4H4z',
-  up: 'M6 15l6-6 6 6',
-  down: 'M6 9l6 6 6-6',
-  lock: 'M6 11h12v10H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
-  more: 'M5 12h.01M12 12h.01M19 12h.01',
-  gift: 'M3 9h18v4H3zM5 13h14v8H5zM12 9v12M12 9S9 3 6.500 5 9 9 12 9s8-2 5.500-4S12 9 12 9z',
-  star: 'M12 3l2.700 5.800 6.300.8-4.600 4.400 1.200 6.300L12 17.200l-5.600 3.100 1.200-6.300L3 9.600l6.300-.8z',
-  check: 'M4 12l5 6L20 6',
-  cup: 'M8 21h8M12 16v5M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4',
-};
-const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
-
 let D = null,
   S = null,
   sum = null,
@@ -74,37 +45,6 @@ const doing = g =>
 let route = { p: 'home' };
 const hist = [];
 const F = { q: '', store: 'all', inst: 'all', kind: 'game', genre: '', status: '', coll: '', played: '', hidden: false, desc: null };
-const DEF = {
-  avatar: 'pad',
-  avatarFile: null,
-  avatarShape: 'squircle',
-  frame: 'line',
-  background: 'deepsea',
-  backgroundFile: null,
-  backgroundGame: null,
-  bgDim: 25,
-  bgBlur: 0,
-  accent: 'tide',
-  base: 'midnight',
-  font: 'sora',
-  nameStyle: 'plain',
-  title: 'newcomer',
-  layout: 'classic',
-  radius: 14,
-  glass: 80,
-  everywhere: false,
-  tagline: '',
-  bio: '',
-  location: '',
-  mood: '',
-  showcases: ['favorite', 'stats', 'badges', 'cards', 'recent'],
-  note: '',
-  noteTitle: 'About me',
-  creatorText: 'CREATOR',
-  creatorStyle: 'forge',
-  favGrid: [],
-  cardPicks: [],
-};
 const P = () => ({ ...DEF, name: D.lib.steam.name || 'Player', ...S.profile });
 const set = k =>
   ({
@@ -135,45 +75,6 @@ function take(d) {
 }
 
 // ---- theme ----
-const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const toHex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
-const lum = h => {
-  const [r, g, b] = rgb(h).map(v => {
-    v /= 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a, b) => {
-  const x = lum(a),
-    y = lum(b);
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-};
-const mix = (a, b, t) => {
-  const x = rgb(a),
-    y = rgb(b);
-  return toHex(x.map((v, i) => v + (y[i] - v) * t));
-};
-function colors(p) {
-  const c = p.accent === 'custom' ? { a: p.accentA || '#3b8cff', b: p.accentB || '#2fd4f0' } : by(art.accents, p.accent) || art.accents[0];
-  const b = by(art.bases, p.base) || art.bases[0];
-  let t = c.a;
-  for (let i = 0; i < 20 && contrast(t, b.s2) < 4.6; i++) t = mix(t, '#ffffff', 0.1);
-  const mid = mix(c.a, c.b, 0.5);
-  const ink = contrast('#ffffff', mid) >= 3.4 && contrast('#ffffff', c.b) > 2 ? '#ffffff' : '#0a0d14';
-  return {
-    '--a': c.a,
-    '--b': c.b,
-    '--at': t,
-    '--ink': ink,
-    '--bg': b.bg,
-    '--s1': b.s1,
-    '--s2': b.s2,
-    '--r': p.radius + 'px',
-    '--font': (by(art.fonts, p.font) || art.fonts[0]).css,
-    '--glass': p.glass + '%',
-  };
-}
 function theme() {
   const p = P(),
     r = document.documentElement.style;
@@ -182,51 +83,17 @@ function theme() {
   document.body.classList.toggle('everywhere', !!p.everywhere);
   $('#backdrop').innerHTML = p.everywhere ? scene(p) : '<div class="ambient"></div>';
 }
-function scene(p, o = {}) {
-  const dim = o.plain ? 0 : p.bgDim,
-    blur = o.plain ? 0 : p.bgBlur;
-  let inner;
-  if (p.backgroundFile) inner = `<img src="gc://user/${esc(p.backgroundFile)}" alt="">`;
-  else if (p.backgroundGame && G[p.backgroundGame]) inner = pic([...G[p.backgroundGame].art.hero, ...G[p.backgroundGame].art.head]);
-  else {
-    const b = by(art.backgrounds, p.background) || art.backgrounds[0];
-    inner =
-      `<div class="fill" style="${esc('background:' + b.css)}"></div>` +
-      (art.fx[b.fx] || [])
-        .map(([img, sz, pos, rep, an]) => {
-          const [w, h] = sz.split(' ');
-          return `<i class="fx fx-${b.fx}" style="${esc(`background-image:${img};background-size:${sz};background-position:${pos};background-repeat:${rep};--tw:${w};--th:${h || w};${an && !o.plain ? 'animation:' + an : ''}`)}"></i>`;
-        })
-        .join('');
-  }
-  return `<div class="scene"><div class="sc-in" style="filter:blur(${+blur}px);inset:-${+blur * 2}px">${inner}</div><div class="sc-dim" style="opacity:${dim / 100}"></div></div>`;
-}
+const scene = (p, o = {}) => {
+  const g = p.backgroundGame && G[p.backgroundGame];
+  return sceneOf(
+    p,
+    p.backgroundFile ? `<img src="gc://user/${esc(p.backgroundFile)}" alt="">` : g ? pic([...g.art.hero, ...g.art.head]) : '',
+    o.plain,
+  );
+};
 
 // ---- shared pieces ----
-// Images carry a list of fallbacks; if all fail the tile underneath shows the game's name.
-function pic(list, cls = '', style = '') {
-  const l = (list || []).filter(Boolean);
-  if (!l.length) return '';
-  return `<img class="${cls}" loading="lazy" decoding="async" draggable="false" alt="" src="${esc(l[0])}" data-next="${esc(l.slice(1).join('|'))}" style="${esc(style)}">`;
-}
-document.addEventListener(
-  'error',
-  e => {
-    const i = e.target;
-    if (i.tagName !== 'IMG' || i.dataset.next === undefined) return;
-    const l = i.dataset.next.split('|').filter(Boolean);
-    if (l.length) {
-      i.dataset.next = l.slice(1).join('|');
-      i.src = l[0];
-    } else i.remove();
-  },
-  true,
-);
-const hue = s => {
-  let h = 0;
-  for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return h;
-};
+const card = (k, slot, o) => (G[k] ? cardOf(G[k], slot, o) : '');
 const cap = g => `<div class="cap" style="--h:${hue(g.name)}"><b>${esc(g.name)}</b>${pic([...g.art.cap, ...g.art.head])}</div>`;
 const storeTag = g =>
   `<span class="st ${g.store}" title="${g.store === 'steam' ? 'Steam' : 'Epic Games'}">${g.store === 'steam' ? 'Steam' : 'Epic'}</span>`;
@@ -242,81 +109,19 @@ const row = (title, list, more = '') =>
   list.length
     ? `<section class="row"><div class="rh"><h2>${title}</h2>${more}</div><div class="strip">${list.map(tile).join('')}</div></section>`
     : '';
-function levelMark(l, s = 44) {
-  const h = (205 + Math.floor(l / 100) * 47) % 360,
-    t = Math.floor(l / 10) % 10,
-    sides = [0, 4, 5, 6, 8, 3][Math.min(5, Math.floor(l / 500))] || 0;
-  const poly = sides
-    ? Array.from({ length: sides }, (_, i) => {
-        const a = (i / sides) * 2 * Math.PI - Math.PI / 2 + (sides === 4 ? Math.PI / 4 : 0);
-        const R = sides === 3 ? 54 : 47;
-        return `${50 + R * Math.cos(a)},${50 + R * Math.sin(a) + (sides === 3 ? 8 : 0)}`;
-      }).join(' ')
-    : '';
-  const paint = `fill="hsl(${h} 60% 12%)" stroke="hsl(${h} ${t ? 88 : 60}% ${46 + t * 3}%)" stroke-width="7"`;
-  const txt = String(l);
-  return `<svg class="lm" width="${s}" height="${s}" viewBox="0 0 100 100" role="img" aria-label="Level ${l}">${sides ? `<polygon points="${poly}" ${paint} stroke-linejoin="round"/>` : `<circle cx="50" cy="50" r="44" ${paint}/>`}<text x="50" y="${sides === 3 ? 66 : 51}" text-anchor="middle" dominant-baseline="central" font-size="${[0, 42, 38, 31, 25][txt.length]}" font-weight="750" fill="#fff">${txt}</text></svg>`;
-}
 const years = () => sum.badges.find(b => b.id === 'service');
 const serviceBadge = (s = 84) => {
   const y = years();
   return y ? art.service(y.years, s) : '';
 };
-const roman = n => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n] || n;
-const BI = {
-  collector: ['lib', 210],
-  veteran: ['play', 28],
-  explorer: ['search', 160],
-  perfection: ['star', 48],
-  ripper: ['pack', 285],
-  artisan: ['cards', 335],
-  crossover: ['refresh', 190],
-};
-function badgeMark(b, s = 64) {
-  if (b.id === 'service') return serviceBadge(s);
-  if (b.id === 'creator') return `<span class="bm creatorm" style="--s:${s}px">${art.logo(Math.round(s * 0.7), 'cr' + s)}</span>`;
-  const [i, h] = BI[b.id];
-  return `<span class="bm ${b.tier ? '' : 'off'}" style="--s:${s}px;--h:${h}">${ic(i)}${b.tier ? `<i>${roman(b.tier)}</i>` : ''}</span>`;
-}
-const badgeNote = b =>
-  b.id === 'service'
-    ? `${plural(b.years, 'year')}. Member since ${new Date(b.since[0], b.since[1] - 1, b.since[2]).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.`
-    : b.id === 'creator'
-      ? 'Made this app.'
-      : b.id === 'crossover'
-        ? b.tier
-          ? 'Steam and Epic in one library.'
-          : 'Own a game on both stores.'
-        : b.next
-          ? `${n0(b.value)} of ${n0(b.next)} ${b.unit}`
-          : `${n0(b.value)} ${b.unit}. Maxed out.`;
 const creator = p =>
   D.owner
     ? `<span class="creator cs-${esc(p.creatorStyle)}" title="This person made Gaming Center">${art.logo(15, 'ct')}<b>${esc(p.creatorText || 'CREATOR')}</b></span>`
     : '';
 function avatar(p, s = 48, o = {}) {
   const inner = p.face ? pic([p.face]) : p.avatarFile ? `<img src="gc://user/${esc(p.avatarFile)}" alt="">` : art.avatarSvg(p.avatar);
-  return `<span class="av f-${esc(o.frame ?? p.frame)} sh-${esc(p.avatarShape)}" style="--s:${s}px"><span class="avf"></span><span class="avi">${inner}</span></span>`;
+  return avatarOf(p, inner, s, o.frame ?? p.frame);
 }
-const styledName = (p, tag = 'span') => `<${tag} class="pn ns-${esc(p.nameStyle)}" data-t="${esc(p.name)}">${esc(p.name)}</${tag}>`;
-const bar = (v, m) => `<div class="bar"><i style="width:${m ? Math.min(100, (v / m) * 100) : 100}%"></i></div>`;
-function card(k, slot, o = {}) {
-  const g = G[k];
-  if (!g) return '';
-  const r = [0, 0, 1, 1, 2, 3][slot];
-  const wide = [...g.art.hero, ...g.art.head, ...g.art.cap],
-    tall = [...g.art.cap, ...g.art.hero];
-  const [list, pos] = [
-    [[...g.art.head, ...wide], '50% 50%'],
-    [wide, '18% 40%'],
-    [wide, '50% 30%'],
-    [wide, '84% 40%'],
-    [tall, '50% 20%'],
-    [tall, '50% 50%'],
-  ][slot];
-  return `<div class="card r${r} ${o.foil ? 'foil' : ''} ${o.off ? 'off' : ''}" style="--h:${hue(g.name)}"><div class="ca">${pic(list, '', `object-position:${pos}`)}</div><div class="cf"><b>${art.cardNames[slot]}</b><small>${esc(g.name)}</small></div><span class="cr">${o.foil ? 'Foil ' : ''}${art.rarities[r]}</span>${o.count > 1 ? `<span class="cc">×${n0(o.count)}</span>` : ''}${o.fresh ? '<span class="cn">New</span>' : ''}</div>`;
-}
-
 // ---- shell ----
 // ---- updates ----
 let UP = { state: 'off' };
@@ -509,6 +314,7 @@ function gotShare(s) {
     }
     if (route.p === 'visit') loadVisit(route.id, true);
   } else if (was !== s.state && route.p === 'visit') draw(true);
+  if ($('#phset')) $('#phset').innerHTML = phoneSet();
 }
 let hereAt = 0;
 async function loadHere(force) {
@@ -1193,6 +999,7 @@ const pages = {
         <p class="mut">Both libraries are read from files the launchers keep on this PC. Gaming Center never asks for your Steam or Epic password.</p></section>
       <section class="panel"><h2>Behavior</h2>${tg('motion', 'Animations', 'Moving backgrounds and card effects')}${tg('sound', 'Sounds', 'Opening, pack and level-up sounds')}${tg('tray', 'Keep running in the tray', 'Closing the window hides it instead')}${tg('startup', 'Start with Windows', 'Opens when you sign in')}${tg('freeGames', 'Show free Epic games', 'Checks Epic’s public giveaway list')}</section></div><div>
       ${SH.state === 'off' ? '' : `<section class="panel"><h2>Sharing</h2><div id="shset">${shareSet()}</div>${tg('share', 'Let people visit my profile', 'Anyone signed in to Gaming Center can see it. Turning this off deletes the online copy')}${tg('shareGames', 'Include my games', 'Playtime, achievements and cards from your games. Always left out if your Steam game details are private')}<p class="mut">Never shared: notes, ratings, hidden games, your location and pictures from your PC.</p></section>`}
+      ${SH.state === 'off' ? '' : `<section class="panel"><h2>iPhone app</h2><div id="phset">${phoneSet()}</div></section>`}
       <section class="panel"><h2>Backup</h2><p class="mut">Saves your profile, cards, badges, notes and collections to one file.</p><div class="acts"><button class="btn" data-act="backup">Save a backup</button><button class="btn" data-act="restore">Restore</button></div></section>
       <section class="panel"><h2>Hidden games</h2>${hid.length ? hid.map(g => `<div class="lk"><span class="gr">${esc(g.name)}</span><button class="lnk" data-act="hide" data-k="${esc(g.key)}">Show again</button></div>`).join('') : '<p class="mut">Nothing hidden. Right-click any game to hide it.</p>'}</section>
       <section class="panel about">${art.logo(56, 'ab')}<div><b>Gaming Center ${esc(D.version)}</b><p class="mut">A personal launcher. Not affiliated with Valve or Epic Games.</p><p class="mut" id="updt" role="status">${updText()}</p><div id="updb">${updAct()}</div></div></section></div></div>
@@ -1221,6 +1028,26 @@ function chart(t, d, rows) {
 
 const shareSet = () =>
   `${SH.error ? `<p class="fr-note">${esc(SH.error)}</p>` : ''}<p class="mut">${{ signin: 'Sign in through Steam to share your profile and visit friends.', waiting: 'Finish signing in in your browser.', on: `Your profile is online.${SH.at ? ` Last sent ${ago(SH.at / 1000).toLowerCase()}.` : ''}`, paused: 'Your profile isn’t online.', none: 'Sign in to Steam on this PC to use this.', wait: 'Checking.', error: 'It will try again by itself.' }[SH.state]}</p>${SH.state === 'signin' ? '<div class="acts"><button class="btn pri" data-act="shsignin">Sign in through Steam</button></div>' : ''}`;
+// ---- the phone app ----
+let PH = { on: false, phones: [], code: '', until: 0, error: '', at: 0, address: '' };
+function phoneSet() {
+  if (['signin', 'waiting'].includes(SH.state))
+    return `<p class="mut">See your games, playtime, achievements and friends on your iPhone. Sign in through Steam first, so your phone gets your account and nobody else’s.</p><div class="acts"><button class="btn pri" data-act="shsignin" ${SH.state === 'waiting' ? 'disabled' : ''}>${SH.state === 'waiting' ? 'Finish signing in in your browser' : 'Sign in through Steam'}</button></div>`;
+  if (SH.state === 'none') return '<p class="mut">Sign in to Steam on this PC to use this.</p>';
+  const err = PH.error ? `<p class="fr-note">${esc(PH.error)}</p>` : '';
+  if (PH.code)
+    return `${err}<div class="phn"><img src="img/phone-qr.png" alt="Code to scan with your iPhone’s camera" width="148" height="148"><ol><li>Scan this with your iPhone’s camera, or open <b class="sel-t">${esc(PH.address.replace('https://', ''))}</b> in Safari.</li><li>In Safari, tap Share, then <b>Add to Home Screen</b>.</li><li>Open Gaming Center from your Home Screen and type this code:</li></ol></div><p class="phc" aria-label="Code ${esc(PH.code.split('').join(' '))}">${esc(PH.code.slice(0, 4))}<i></i>${esc(PH.code.slice(4))}</p><p class="mut">The code works once, until ${new Date(PH.until).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Only type it into your own phone.</p>`;
+  if (PH.on && PH.phones.length)
+    return `${err}<p class="mut">${plural(PH.phones.length, 'phone')} connected.${PH.at ? ` Last change sent ${ago(PH.at / 1000).toLowerCase()} at ${new Date(PH.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.` : ''} New playtime is sent while Gaming Center is open on this PC.</p><div class="acts"><button class="btn" data-act="phconnect">Connect another phone</button><button class="btn" data-act="phoff">Disconnect</button></div>`;
+  return `${err}<p class="mut">See your games, playtime, achievements and friends on your iPhone. This puts a private copy of your library, notes and friends list online that only your own phone can open. Disconnecting deletes it.</p><div class="acts"><button class="btn pri" data-act="phconnect">Connect a phone</button></div>`;
+}
+function gotPhone(s) {
+  if (s.joined) toast('Your phone is connected', 'good');
+  PH = s;
+  const e = $('#phset');
+  if (e) e.innerHTML = phoneSet();
+}
+
 // Shown once, the first time this version opens.
 function askShare() {
   if (SH.state !== 'signin' || S.settings.shareAsked || S.settings.share === false || !$('#overlay').hidden || !$('#intro').hidden) return;
@@ -2061,6 +1888,24 @@ const actions = {
     gotUpdate({ state: 'idle' });
     gotUpdate(await gc.call('updateCheck'));
   },
+  async phconnect(d, b) {
+    b.disabled = true;
+    try {
+      gotPhone(await gc.call('phoneConnect'));
+    } finally {
+      b.disabled = false;
+    }
+  },
+  async phoff() {
+    if (
+      await ask(
+        'Disconnect your phone?',
+        'Your phone stops showing your library, and the online copy is deleted. You can connect it again any time.',
+        'Disconnect',
+      )
+    )
+      gotPhone(await gc.call('phoneDisconnect'));
+  },
   async intropick(d) {
     await setting({ introStyle: d.v });
     document.querySelectorAll('#ipicks button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v));
@@ -2295,6 +2140,7 @@ document.addEventListener(
 gc.on('me', gotMe);
 gc.on('ach', gotAch);
 gc.on('share', gotShare);
+gc.on('phone', gotPhone);
 gc.on('stuck', ({ k, on }) => {
   if (!on) stuck.delete(k);
   else if (isRun(k)) {

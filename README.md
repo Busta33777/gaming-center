@@ -8,6 +8,14 @@ Your Steam and Epic games in one library, with levels, booster packs and a profi
 2. Download the file above and open it. There is nothing to install.
 3. The app isn't signed with a paid certificate, so Windows may show a warning. If you trust this download, choose More info, then Run anyway.
 
+**On your iPhone**
+
+Gaming Center also runs on your phone, made to fit both screens of the iPhone Duo and fine on other iPhones too. It shows your games, playtime, achievements, cards, badges and friends. It is for looking, so games are still started on your PC.
+
+1. On your PC, open Settings, then iPhone app, and press Connect a phone.
+2. Scan the code it shows with your phone. In Safari, tap Share, then Add to Home Screen.
+3. Open it from your Home Screen and type the 8 letters and numbers from your PC.
+
 When a new version is out, an Update button appears at the top. Settings has a change log with what changed in every version.
 
 ## Is it safe?
@@ -25,7 +33,7 @@ For some of this it runs two tools that come with Windows: `reg.exe` to look up 
 **What it saves on your PC**
 
 - Your progress, profile and settings, in `%APPDATA%\Gaming Center`
-- If you sign in to visit friends, a key for the profile service, locked by Windows to your account on this PC
+- If you sign in to visit friends or connect a phone, a key for the online service, locked by Windows to your account on this PC
 - If you turn on "Start with Windows", the usual Windows startup entry
 
 **What it connects to**
@@ -33,7 +41,7 @@ For some of this it runs two tools that come with Windows: `reg.exe` to look up 
 - Steam: game names and pictures, and your public profile, friends list, status and achievements
 - Epic: the list of free games and game pictures
 - GitHub: to check for updates and download them when you click Update
-- Gaming Center's own profile service: only after you sign in to visit friends, as described below
+- Gaming Center's own online service: only after you sign in to visit friends or connect a phone, as described below
 
 It never asks for your Steam or Epic password. It has no ads and no tracking.
 
@@ -47,6 +55,17 @@ Nothing is uploaded until you choose Sign in through Steam. That opens Steam's o
 
 "Let people visit my profile" in Settings turns sharing off and deletes the online copy. A copy that hasn't been updated for six months is deleted too. You can read exactly what is sent in [`main/card.js`](main/card.js).
 
+**What your phone gets**
+
+This is separate from your shared profile, and it only starts when you press Connect a phone. Then a copy goes to the online service that only your own connected phones can open.
+
+- In the copy: your games with playtime, achievements, notes, ratings and collections, your cards and badges, your profile with its pictures and location, and your Steam friends list
+- Not in the copy: hidden games
+- While the phone app is open, the service asks Steam for your public friends list, to show who is online
+- A phone connects with a code that works once and runs out after 10 minutes. It can look, but it can't change anything on your PC
+
+Disconnecting in Settings deletes the copy, and so does disconnecting your last phone. A copy that hasn't been updated for six months is deleted too. You can read exactly what is sent in [`main/phone.js`](main/phone.js).
+
 **Updates** are only installed if they carry the right signature, so a changed or fake file is refused. The code for that is in [`main/update.js`](main/update.js).
 
 ## Where things are
@@ -55,8 +74,9 @@ Nothing is uploaded until you choose Sign in through Steam. That opens Steam's o
 | --- | --- |
 | `main/` | The part that talks to Windows, Steam and Epic |
 | `ui/` | Everything you see: pages, styles, artwork and fonts |
-| `server/` | The small online service that keeps shared profiles |
-| `tools/` | The script that signs a new version before it is posted |
+| `phone/` | The iPhone app |
+| `server/` | The small online service that keeps shared profiles and the copy for your phone |
+| `tools/` | The scripts that sign a new version and put the phone app together |
 | `build/` | The app's icon and logo |
 
 Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, [`main/share.js`](main/share.js) sends and gets profiles, and [`main/main.js`](main/main.js) ties it all together.
@@ -84,7 +104,7 @@ Get-FileHash .\Gaming-Center.exe
 
 ## The online part
 
-Shared profiles are kept by a small service in [`server/worker.js`](server/worker.js). It runs on Cloudflare Workers with a D1 database. You don't need it to build the app. To run your own, put your database's ID in `server/wrangler.toml`, load `server/schema.sql` into it, deploy with Cloudflare's `wrangler` tool, and put the address in `package.json` under `share.server`.
+Shared profiles, and the phone app with its private copies, are kept by a small service in [`server/worker.js`](server/worker.js). It runs on Cloudflare Workers with a D1 database. You don't need it to build the app. To run your own, put your database's ID in `server/wrangler.toml`, load `server/schema.sql` into it, run `node tools/phone.js` to put the phone app together, deploy with Cloudflare's `wrangler` tool, and put the address in `package.json` under `share.server`.
 
 ## License
 
@@ -94,4 +114,4 @@ Gaming Center is free software under the [GNU General Public License, version 3]
 
 The fonts in `ui/fonts` have their own license, the SIL Open Font License, included next to them.
 
-Not affiliated with Valve or Epic Games. Game names and pictures belong to their owners.
+Not affiliated with Valve, Epic Games or Apple. Game names and pictures belong to their owners.

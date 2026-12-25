@@ -353,4 +353,12 @@ function start(h) {
 
 const overview = () => ({ games: index, left: hooks ? waiting().length : 0, resting: Date.now() < resting });
 
-module.exports = { use, start, load, saved, counts, overview, parse, local, isPublic, isPrivate };
+const folder = () => at.account && path.join(at.dir, at.account);
+// The newest unlocks across the whole library.
+const latest = n =>
+  Object.entries(index)
+    .flatMap(([app, x]) => (x.recent || []).map(r => ({ k: 'steam:' + app, ...r })))
+    .sort((a, b) => b.at - a.at)
+    .slice(0, n);
+
+module.exports = { folder, latest, use, start, load, saved, counts, overview, parse, local, isPublic, isPrivate };
