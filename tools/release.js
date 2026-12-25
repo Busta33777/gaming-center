@@ -1,0 +1,59 @@
+// Prepares an update for posting.  node tools/release.js <built exe> <output folder> <notes file>
+// Writes Gaming-Center.exe and latest.json, signed with the private key kept in %USERPROFILE%\.gaming-center (never share or upload that key).
+const fs = require('fs'),
+  path = require('path'),
+  crypto = require('crypto'),
+  os = require('os');
+const pkg = require('../package.json');
+const [, , exe, out, notesFile] = process.argv;
+const KEY = path.join(os.homedir(), '.gaming-center', 'update-key.pem');
+if (exe === 'make-key') {
+  if (fs.existsSync(KEY)) {
+    console.log('A key already exists, so it was kept.');
+  } else {
+    const { privateKey } = crypto.generateKeyPairSync('ed25519');
+    fs.mkdirSync(path.dirname(KEY), { recursive: true });
+    fs.writeFileSync(KEY, privateKey.export({ type: 'pkcs8', format: 'pem' }), { flag: 'wx' });
+  }
+  const pub = crypto.createPublicKey(fs.readFileSync(KEY)).export({ type: 'spki', format: 'der' }).toString('base64');
+  const f = path.join(__dirname, '..', 'package.json');
+  pkg.updates = { ...pkg.updates, key: pub };
+  fs.writeFileSync(f, JSON.stringify(pkg, null, 2) + '\n');
+  console.log('public key saved in package.json');
+  return;
+}
+if (exe === 'make-creator') {
+  // Signs the Steam account that is signed in right now, so this PC shows the Creator tag.
+  const steam = require('../main/steam'),
+    creator = require('../main/creator');
+  steam
+    .activeUser()
+    .then(a => {
+      if (!a) throw new Error('Sign in to Steam first.');
+      const id = String(BigInt(a) + 76561197960265728n);
+      fs.writeFileSync(
+        creator.file(),
+        JSON.stringify({ sig: crypto.sign(null, creator.signedPart(id), fs.readFileSync(KEY)).toString('base64') }),
+      );
+      console.log('creator file saved, works: ' + creator.isCreator(id));
+    })
+    .catch(e => {
+      console.error(e.message);
+      process.exitCode = 1;
+    });
+  return;
+}
+const b = fs.readFileSync(exe);
+const n = {
+  version: pkg.version,
+  sha256: crypto.createHash('sha256').update(b).digest('hex'),
+  size: b.length,
+  notes: fs.readFileSync(notesFile, 'utf8').trim().slice(0, 2000),
+};
+n.sig = crypto
+  .sign(null, Buffer.from(JSON.stringify(['gaming-center-update', n.version, n.sha256, n.size, n.notes])), fs.readFileSync(KEY))
+  .toString('base64');
+fs.mkdirSync(out, { recursive: true });
+fs.writeFileSync(path.join(out, 'Gaming-Center.exe'), b);
+fs.writeFileSync(path.join(out, 'latest.json'), JSON.stringify(n, null, 2));
+console.log(`version ${n.version} ready to post, ${(n.size / 1e6).toFixed(0)} MB`);

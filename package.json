@@ -1,0 +1,48 @@
+{
+  "name": "gaming-center",
+  "productName": "Gaming Center",
+  "version": "1.2.1",
+  "description": "Steam and Epic Games in one library, with levels, booster packs and a customizable profile.",
+  "author": "Busta33777",
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/Busta33777/gaming-center",
+  "private": true,
+  "main": "main/start.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.gamingcenter.app",
+    "electronLanguages": [
+      "en-US"
+    ],
+    "files": [
+      "main/**",
+      "ui/**",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "Gaming Center.exe"
+    }
+  },
+  "updates": {
+    "repo": "Busta33777/gaming-center",
+    "key": "MCowBQYDK2VwAyEAdmvoZ/tVrL2HZGuiI8wfvYciGHxGvv5VQNjXAuONQvo="
+  }
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' gc: https: data:;"
+    />
+    <title>Gaming Center</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="backdrop" aria-hidden="true"></div>
+    <header id="titlebar"></header>
+    <nav id="side" aria-label="Main"></nav>
+    <main id="view" tabindex="-1"></main>
+    <div id="overlay" hidden></div>
+    <div id="palette" hidden></div>
+    <div id="toasts" role="status" aria-live="polite"></div>
+    <div id="tip" hidden></div>
+    <div id="intro" aria-hidden="true"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
