@@ -1,5 +1,6 @@
 // Levels, booster packs, cards, badges. Pure logic: takes the save object, mutates it, returns results.
 const crypto = require('crypto');
+const B = require('./badges');
 
 const MAX_LEVEL = 9999;
 const CARDS_PER_PACK = 3;
@@ -171,56 +172,14 @@ function daily(s, games) {
   s.daily = today();
   s.bonus[g.key] = (s.bonus[g.key] || 0) + 1;
   s.gems += 10;
+  s.totals.daily = (s.totals.daily || 0) + 1;
   return { key: g.key };
 }
 
-const TIERS = {
-  collector: [1, 10, 25, 50, 100, 250, 500, 1000, 2500],
-  veteran: [10, 100, 250, 500, 1000, 2500, 5000, 10000, 25000],
-  explorer: [5, 25, 50, 100, 200, 400, 800],
-  perfection: [1, 3, 5, 10, 25, 50, 100],
-  ripper: [1, 25, 100, 500, 1000, 5000, 10000],
-  artisan: [1, 5, 25, 50, 100, 250, 500, 1000],
-};
-// Games from a Steam or Epic account that isn't the person's own don't count.
-function totals(lib) {
-  const g = lib.filter(x => x.kind === 'game' && !x.guest);
-  return {
-    collector: g.filter(x => x.store !== 'own').length, // anything can be added by hand
-    veteran: Math.floor(g.reduce((a, x) => a + x.minutes, 0) / 60),
-    explorer: g.filter(x => x.minutes >= 30).length,
-    perfection: g.filter(x => x.ach && x.ach.got >= x.ach.total).length,
-    crossover: +(g.some(x => x.store === 'epic') && g.some(x => x.store === 'steam')),
-  };
-}
-// The most this person has ever had. It keeps their level the same on a PC that can't see their whole library.
-function raise(s, lib) {
-  for (const [k, v] of Object.entries(totals(lib))) if (v > (s.peak[k] || 0)) s.peak[k] = v;
-}
-function badges(s, lib, owner, joined) {
-  const now = totals(lib),
-    best = k => Math.max(now[k], s.peak?.[k] || 0);
-  const tier = (id, name, value, unit) => {
-    const t = TIERS[id];
-    const n = t.filter(x => value >= x).length;
-    return { id, name, value: Math.floor(value), unit, tier: n, max: t.length, next: t[n] || null, xp: n * 100 };
-  };
-  const out = [];
-  const y = serviceYears(joined);
-  if (y > 0) out.push({ id: 'service', name: 'Years of Service', years: y, tier: y, since: joined, xp: y * XP_PER_YEAR });
-  if (owner) out.push({ id: 'creator', name: 'Creator of Gaming Center', tier: 1, xp: 500 });
-  out.push(
-    tier('collector', 'Collector', best('collector'), 'games owned'),
-    tier('veteran', 'Time Served', best('veteran'), 'hours played'),
-    tier('explorer', 'Explorer', best('explorer'), 'games played'),
-    tier('perfection', 'Perfectionist', best('perfection'), 'games at 100%'),
-    tier('ripper', 'Pack Ripper', s.totals.packs, 'packs opened'),
-    tier('artisan', 'Artisan', s.totals.crafted, 'badges crafted'),
-  );
-  const both = best('crossover') > 0;
-  out.push({ id: 'crossover', name: 'Crossover', tier: both ? 1 : 0, max: 1, xp: both ? 250 : 0 });
-  return out;
-}
+// lib and more: see badges.js.
+const raise = B.raise;
+const badges = (s, lib, owner, joined) =>
+  B.all(s, lib, { owner, years: serviceYears(joined), since: joined, yearXp: XP_PER_YEAR, levelFor: xp => levelFor(xp).level });
 
 function summary(s, lib, owner, joined) {
   const b = badges(s, lib, owner, joined);
@@ -275,14 +234,14 @@ const blank = () => ({
   foils: {},
   seen: {},
   badges: {},
-  totals: { packs: 0, cards: 0, crafted: 0 },
+  totals: { packs: 0, cards: 0, crafted: 0, daily: 0 },
   daily: '',
   paidLevel: 0,
   profile: {},
   meta: {},
   collections: [],
   settings: {},
-  peak: {}, // see raise()
+  peak: {}, // see raise() in badges.js
   edited: 0, // the last profile change that came from a phone
   sync: {}, // see merge.js
   known: {}, // games from other services, see others.js

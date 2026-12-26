@@ -15,6 +15,11 @@ import {
   levelMark,
   badgeMark,
   badgeNote,
+  badgeRow,
+  badgeSteps,
+  rankName,
+  gameBadge,
+  BADGE_GROUPS,
   avatarOf,
   styledName,
   bigPic,
@@ -139,7 +144,7 @@ const row = (title, list, more = '') =>
 const years = () => sum.badges.find(b => b.id === 'service');
 const serviceBadge = (s = 84) => {
   const y = years();
-  return y ? art.service(y.years, s) : '';
+  return y ? badgeMark(y, s) : '';
 };
 const creator = p =>
   D.owner
@@ -952,7 +957,7 @@ const pages = {
     <div class="two"><div>
       ${
         g.kind === 'game'
-          ? `<section class="panel"><div class="rh"><h2>Trading cards</h2><span class="mut">${lvl ? `Badge level ${lvl} of 5` : 'No badge yet'}</span></div>
+          ? `<section class="panel"><div class="rh"><h2>Trading cards</h2><span class="mut lvb">${lvl ? `Badge level ${lvl} of 5${setBadge(g, 74)}` : 'No badge yet'}</span></div>
         <div class="cset">${[0, 1, 2, 3, 4, 5].map(i => card(g.key, i, { count: (c[i] || 0) + (f[i] || 0), foil: f[i] > 0, off: !((c[i] || 0) + (f[i] || 0)) })).join('')}</div>
         <p class="mut">${[0, 1, 2, 3, 4, 5].filter(i => seen & (1 << i)).length} of 6 found. Next pack after ${plural(next, 'more minute')} of play.</p>
         <div class="acts"><button class="btn pri" data-act="open" data-k="${esc(g.key)}" ${pk ? '' : 'disabled'}>${ic('pack')}${pk ? `Open a pack (${n0(pk)} ready)` : 'No packs ready'}</button>${pk > 1 ? `<button class="btn" data-act="openmany" data-k="${esc(g.key)}">Open all ${n0(pk)}</button>` : ''}<button class="btn" data-act="craft" data-k="${esc(g.key)}" ${sum.craftable.includes(g.key) ? '' : 'disabled'}>Craft badge</button><button class="btn" data-act="buy" data-k="${esc(g.key)}" ${sum.gems >= sum.packCost ? '' : 'disabled'}>${ic('gem')}Buy a pack for ${sum.packCost}</button></div></section>`
@@ -994,9 +999,9 @@ const pages = {
         G[b].minutes - G[a].minutes,
     );
     return (
-      `<div class="ph"><h1>Cards & badges</h1></div><div class="tools"><div class="seg"><button data-act="tab" data-v="games" aria-pressed="${t === 'games'}">Card sets</button><button data-act="tab" data-v="badges" aria-pressed="${t === 'badges'}">Account badges</button></div><span class="grow"></span>${sum.craftable.length ? `<button class="btn pri" data-act="craft">Craft all ${sum.craftable.length} ready badges</button>` : ''}</div>` +
+      `<div class="ph"><h1>Cards & badges</h1></div><div class="tools"><div class="seg"><button data-act="tab" data-v="games" aria-pressed="${t === 'games'}">Card sets</button><button data-act="tab" data-v="badges" aria-pressed="${t === 'badges'}">Account badges</button></div>${t === 'badges' ? `<div class="seg">${BFILTER.map(([v, n]) => `<button data-act="bshow" data-v="${v}" aria-pressed="${bshow === v}">${n}</button>`).join('')}</div>` : ''}<span class="grow"></span>${sum.craftable.length ? `<button class="btn pri" data-act="craft">Craft all ${sum.craftable.length} ready badges</button>` : ''}</div>` +
       (t === 'badges'
-        ? `<div class="bgrid">${sum.badges.map(b => `<div class="panel bcard">${badgeMark(b, 84)}<div><b>${esc(b.name)}</b><small>${badgeNote(b)}</small>${b.next ? bar(b.value, b.next) : ''}<em>${b.xp ? `+${n0(b.xp)} XP` : 'Locked'}</em></div></div>`).join('')}</div>`
+        ? accountBadges()
         : l.length
           ? `<div class="sets">${l
               .slice(0, 150)
@@ -1004,7 +1009,7 @@ const pages = {
                 const g = G[k],
                   c = S.cards[k] || [],
                   f = S.foils[k] || [];
-                return `<button class="panel sett ${sum.craftable.includes(k) ? 'ready' : ''}" data-act="game" data-k="${esc(k)}"><span class="stc">${pic([...g.art.head, ...g.art.hero])}</span><b>${esc(g.name)}</b><span class="pips">${[0, 1, 2, 3, 4, 5].map(i => `<i class="r${[0, 0, 1, 1, 2, 3][i]} ${(c[i] || 0) + (f[i] || 0) ? 'has' : S.seen[k] & (1 << i) ? 'was' : ''}"></i>`).join('')}</span><small>${sum.craftable.includes(k) ? 'Ready to craft' : `${bits(k)} of 6 found`}${S.badges[k] ? `, badge level ${S.badges[k]}` : ''}</small></button>`;
+                return `<button class="panel sett ${sum.craftable.includes(k) ? 'ready' : ''}" data-act="game" data-k="${esc(k)}"><span class="stc">${pic([...g.art.head, ...g.art.hero])}</span><b>${esc(g.name)}</b><span class="pips">${[0, 1, 2, 3, 4, 5].map(i => `<i class="r${[0, 0, 1, 1, 2, 3][i]} ${(c[i] || 0) + (f[i] || 0) ? 'has' : S.seen[k] & (1 << i) ? 'was' : ''}"></i>`).join('')}</span><small>${sum.craftable.includes(k) ? 'Ready to craft' : `${bits(k)} of 6 found`}</small>${S.badges[k] ? setBadge(g, 58) : ''}</button>`;
               })
               .join('')}</div>`
           : empty(
@@ -1316,10 +1321,7 @@ const show = {
   badges() {
     return sc(
       'Badges',
-      `<div class="brow">${sum.badges
-        .filter(b => b.tier)
-        .map(b => `<span data-tip="${esc(`${b.name}: ${badgeNote(b)}`)}">${badgeMark(b, 68)}</span>`)
-        .join('')}</div>`,
+      badgeRow(sum.badges, 84, 12, b => `data-tip="${esc(`${b.name} (${badgeLine(b)}): ${badgeNote(b)}`)}"`),
     );
   },
   cards() {
@@ -1390,10 +1392,7 @@ const show = {
     return sc(
       'Crafted badges',
       l.length
-        ? mini(
-            l.map(([k]) => G[k]),
-            g => `Level ${S.badges[g.key]}`,
-          )
+        ? `<div class="brow">${l.map(([k, n]) => `<span data-tip="${esc(`${G[k].name}: level ${n}`)}">${setBadge(G[k], 96)}</span>`).join('')}</div>`
         : '<p class="mut">Complete a six-card set to craft one.</p>',
     );
   },
@@ -1460,6 +1459,54 @@ function redrawProfile() {
   draw(true);
   if ($('.ebody')) $('.ebody').scrollTop = y || 0;
   if ($('.pmain')) $('.pmain').scrollTop = py || 0;
+}
+
+// ---- badges ----
+const BFILTER = [
+  ['all', 'All'],
+  ['near', 'Almost there'],
+  ['has', 'Earned'],
+  ['not', 'Locked'],
+];
+let bshow = 'all';
+const setBadge = (g, s) =>
+  gameBadge(pic([...(s < 70 ? g.art.icon : g.art.hero), ...g.art.head, ...g.art.cap]), S.badges[g.key], s, hue(g.name));
+const badgeLine = b =>
+  !b.tier ? 'Locked' : b.single || ['service', 'creator'].includes(b.id) ? rankName(b) : `${rankName(b)}, level ${b.tier}`;
+function accountBadges() {
+  const near = b => b.next && b.value >= b.next * 0.7,
+    fits = { all: () => true, near, has: b => b.tier, not: b => !b.tier }[bshow],
+    got = sum.badges.filter(b => b.tier).length;
+  const one = b =>
+    `<button class="panel bcard rk${b.tier ? b.rank : 0}" data-act="badge" data-v="${b.id}">${badgeMark(b, 88)}<div><b>${esc(b.name)}</b><em>${badgeLine(b)}</em><small>${esc(badgeNote(b))}</small>${b.next ? bar(b.value, b.next) : ''}</div></button>`;
+  const groups = BADGE_GROUPS.map(([id, name]) => {
+    const all = sum.badges.filter(b => b.group === id),
+      l = all.filter(fits);
+    return l.length
+      ? `<section class="bsec"><div class="rh"><h2>${name}</h2><span class="mut">${all.filter(b => b.tier).length} of ${all.length}</span></div><div class="bgrid">${l.map(one).join('')}</div></section>`
+      : '';
+  }).join('');
+  return `<p class="mut bsum"><b>${got} of ${sum.badges.length} badges earned.</b> A higher level gives a badge a rarer look, from Common to Mythic. Pick one to see what comes next.</p>${groups || '<p class="mut">Nothing here right now.</p>'}`;
+}
+function badgeInfo(id) {
+  const b = by(sum.badges, id);
+  modal(
+    `<div class="binfo rk${b.tier ? b.rank : 0}">${badgeMark(b, 168)}<h2>${esc(b.name)}</h2><em>${badgeLine(b)}</em><p class="mut">${esc(badgeNote(b))}${b.xp ? `<br>${n0(b.xp)} XP earned` : ''}</p>${b.next ? bar(b.value, b.next) : ''}</div>${badgeSteps(b, 74)}<div class="acts mid"><button class="btn" data-act="close">Done</button></div>`,
+    'bdlg',
+  );
+}
+// Says so when badges go up while the app is open.
+function risen(was) {
+  const old = Object.fromEntries((was || []).map(b => [b.id, b.tier])),
+    up = sum.badges.filter(b => b.tier > (old[b.id] ?? b.tier) && b.id !== 'service');
+  if (up.length > 3)
+    return toast(`${badgeMark(up[0], 52)}<span><b>${up.length} badges went up</b><small>See them in Cards & badges.</small></span>`, 'lvl');
+  for (const b of up)
+    toast(
+      `${badgeMark(b, 52)}<span><b>${esc(b.name)}</b><small>${badgeLine(b)}. ${b.tier > 1 ? 'Your badge went up.' : 'New badge earned.'}</small></span>`,
+      'lvl',
+      6000,
+    );
 }
 
 // ---- feedback ----
@@ -1537,10 +1584,12 @@ function closeModal() {
   if (last?.isConnected) last.focus();
 }
 async function mutate(name, ...a) {
-  const r = await gc.call(name, ...a);
+  const r = await gc.call(name, ...a),
+    was = sum.badges;
   S = { ...r.state, profile: S.profile };
   sum = r.sum;
   shell();
+  risen(was);
   if (r.paid.gained) {
     snd.level();
     toast(
@@ -1921,7 +1970,16 @@ const actions = {
   tab(d) {
     route.t = d.v;
     draw();
+    if (d.v === 'badges')
+      mutate('tally')
+        .then(() => route.t === 'badges' && $('#overlay').hidden && draw(true))
+        .catch(fail);
   },
+  bshow(d) {
+    bshow = d.v;
+    draw(true);
+  },
+  badge: d => badgeInfo(d.v),
   open: d => once(() => openOne(d.k)),
   openmany: d => once(() => openLots(() => mutate('open', d.k, 1e6))),
   openall: () => once(() => openLots(() => mutate('openAll'))),
@@ -1929,7 +1987,11 @@ const actions = {
     once(async () => {
       const r = await mutate('craft', d.k);
       $('#overlay').hidden = true;
-      toast(`<b>${plural(r.result.crafted, 'badge')} crafted</b> for ${n0(r.result.xp)} XP`);
+      const top = r.result.done.sort((a, b) => b.level - a.level).find(x => G[x.key]);
+      toast(
+        `${top ? setBadge(G[top.key], 58) : ''}<span><b>${plural(r.result.crafted, 'badge')} crafted</b><small>${n0(r.result.xp)} XP${r.result.done.length === 1 && top ? `. Now level ${top.level} of 5.` : ''}</small></span>`,
+        'lvl',
+      );
       draw(true);
     }),
   recycle: () =>
@@ -2255,13 +2317,15 @@ document.addEventListener('mousemove', e => {
 });
 
 gc.on('library', d => {
-  const n = d.newPacks;
+  const n = d.newPacks,
+    was = gate.signedIn() && sum?.badges;
   if (editing) d.state.profile = { ...d.state.profile, ...pend };
   take(d);
   theme();
   if (!gate.signedIn()) return;
   if ($('#overlay').hidden && !document.activeElement?.matches('textarea,input')) draw(true);
   else shell();
+  if (was) risen(was);
   if (n) toast(`<b>${plural(n, 'new booster pack')}</b> from your last session`);
 });
 gc.on('running', l => {

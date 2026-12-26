@@ -14,6 +14,7 @@ fs.renameSync(path.join(APP, '_headers'), path.join(SITE, '_headers'));
 fs.cpSync(path.join(ROOT, 'ui', 'fonts'), path.join(APP, 'fonts'), { recursive: true });
 for (const [from, to] of [
   ['ui/art.js', 'art.js'],
+  ['ui/badge.js', 'badge.js'],
   ['ui/look.js', 'look.js'],
   ['ui/edit.js', 'edit.js'],
   ['ui/style.css', 'pc.css'],

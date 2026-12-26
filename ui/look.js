@@ -1,6 +1,7 @@
-// Drawing helpers shared by the PC app (app.js) and the phone app (phone/app.js): text, icons, colors, levels, badges and cards.
+// Drawing helpers shared by the PC app (app.js) and the phone app (phone/app.js): text, icons, colors, levels and cards. The badges are in badge.js.
 // Everything here only depends on what it is given.
 import * as art from './art.js';
+import { badge, gameBadge, rankOf, RANKS } from './badge.js';
 
 export const esc = s =>
   String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -236,34 +237,48 @@ export function levelMark(l, s = 44) {
   const txt = String(l);
   return `<svg class="lm" width="${s}" height="${s}" viewBox="0 0 100 100" role="img" aria-label="Level ${l}">${sides ? `<polygon points="${poly}" ${paint} stroke-linejoin="round"/>` : `<circle cx="50" cy="50" r="44" ${paint}/>`}<text x="50" y="${sides === 3 ? 66 : 51}" text-anchor="middle" dominant-baseline="central" font-size="${[0, 42, 38, 31, 25][txt.length]}" font-weight="750" fill="#fff">${txt}</text></svg>`;
 }
-export const roman = n => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n] || n;
-export const BI = {
-  collector: ['lib', 210],
-  veteran: ['play', 28],
-  explorer: ['search', 160],
-  perfection: ['star', 48],
-  ripper: ['pack', 285],
-  artisan: ['cards', 335],
-  crossover: ['refresh', 190],
-};
-export function badgeMark(b, s = 64) {
-  if (b.id === 'service') return art.service(b.years, s);
-  if (b.id === 'creator') return `<span class="bm creatorm" style="--s:${s}px">${art.logo(Math.round(s * 0.7), 'cr' + s)}</span>`;
-  const [i, h] = BI[b.id];
-  return `<span class="bm ${b.tier ? '' : 'off'}" style="--s:${s}px;--h:${h}">${ic(i)}${b.tier ? `<i>${roman(b.tier)}</i>` : ''}</span>`;
-}
+export const badgeMark = (b, s = 64) => badge(b, s);
+export { gameBadge };
+export const rankName = b => RANKS[rankOf(b)];
 export const badgeNote = b =>
   b.id === 'service'
     ? `${plural(b.years, 'year')}. Member since ${new Date(b.since[0], b.since[1] - 1, b.since[2]).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.`
     : b.id === 'creator'
       ? 'Made this app.'
-      : b.id === 'crossover'
-        ? b.tier
-          ? 'Steam and Epic in one library.'
-          : 'Own a game on both stores.'
+      : b.how || b.value === undefined
+        ? b.how || 'Own a game on both Steam and Epic.'
         : b.next
           ? `${n0(b.value)} of ${n0(b.next)} ${b.unit}`
-          : `${n0(b.value)} ${b.unit}. Maxed out.`;
+          : `${n0(b.value)} ${b.unit}. Highest level.`;
+export const BADGE_GROUPS = [
+  ['special', 'Special'],
+  ['library', 'Library'],
+  ['time', 'Playtime'],
+  ['genres', 'Genres'],
+  ['ach', 'Achievements'],
+  ['cards', 'Cards'],
+  ['you', 'You'],
+];
+// The rarest first. Years of service and the creator's badge always lead.
+export const bestBadges = l => {
+  const lead = b => (b.id === 'service' ? 2 : b.id === 'creator' ? 1 : 0);
+  return l.filter(b => b.tier).sort((a, b) => lead(b) - lead(a) || rankOf(b) - rankOf(a) || b.tier - a.tier);
+};
+// A profile's badges: the best ones, and the rest behind a button. tip(b): attributes for each one.
+export function badgeRow(l, s, first, tip) {
+  const all = bestBadges(l),
+    row = x => `<div class="brow">${x.map(b => `<span ${tip(b)}>${badgeMark(b, s)}</span>`).join('')}</div>`,
+    more = all.slice(first);
+  return (
+    row(all.slice(0, first)) +
+    (more.length ? `<details class="bmore"><summary>Show ${n0(more.length)} more</summary>${row(more)}</details>` : '')
+  );
+}
+// All ten looks of one badge, with what each level needs.
+export const badgeSteps = (b, s) =>
+  b.levels
+    ? `<div class="bsteps">${b.levels.map((n, i) => `<div class="${b.tier > i ? 'has' : b.tier === i ? 'next' : ''}">${badge({ ...b, tier: i + 1, rank: undefined }, s)}<b>${n0(n)}</b></div>`).join('')}</div>`
+    : '';
 // Steam gives everybody without a picture the same grey question mark. They get one of the characters instead, always the same one.
 const NOPIC = /\/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb(_|\.)/;
 const steamPic = f => (f?.img && !NOPIC.test(f.img) ? f.img : null);

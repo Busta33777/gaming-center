@@ -18,6 +18,11 @@ import {
   levelMark,
   badgeMark,
   badgeNote,
+  badgeRow,
+  badgeSteps,
+  rankName,
+  gameBadge,
+  BADGE_GROUPS,
   avatarOf,
   styledName,
   bigPic,
@@ -382,6 +387,20 @@ const lists = {
     return person({ ...mine(), links }) + synced();
   },
 };
+const badgeItem = b => {
+  const line = `${badgeMark(b, 66)}<span class="gr"><b>${esc(b.name)}</b><em>${b.tier ? rankName(b) + (b.levels ? `, level ${b.tier}` : '') : 'Locked'}</em><small>${esc(badgeNote(b))}</small>${b.next ? bar(b.value, b.next) : ''}</span>`,
+    c = `mline mbd rk${b.tier ? b.rank : 0}`;
+  return b.levels
+    ? `<details class="mbdd"><summary class="${c}">${line}</summary>${badgeSteps(b, 54)}</details>`
+    : `<div class="${c}">${line}</div>`;
+};
+// A PC with an older version sends them without groups.
+const badgeLists = () =>
+  [...BADGE_GROUPS, [undefined, '']]
+    .map(([id, name]) => [name, D.sum.badges.filter(b => b.group === id)])
+    .filter(([, l]) => l.length)
+    .map(([name, l]) => `${name ? `<h2 class="mbh">${name}</h2>` : ''}<div class="mbox mlist">${l.map(badgeItem).join('')}</div>`)
+    .join('');
 const reload = () => `<button class="btn ico mre" data-act="refresh" aria-label="Refresh">${ic('refresh')}</button>`;
 
 // ---- profiles: mine and other people's ----
@@ -436,10 +455,7 @@ const shows = {
   badges: c =>
     box(
       'Badges',
-      `<div class="brow">${c.sum.badges
-        .filter(b => b.tier)
-        .map(b => `<span title="${esc(b.name)}">${badgeMark(b, 58)}</span>`)
-        .join('')}</div>`,
+      badgeRow(c.sum.badges, 66, 10, b => `title="${esc(b.name)}"`),
     ),
   cards(c) {
     const l = allCards(c).slice(0, 6);
@@ -474,14 +490,18 @@ const shows = {
       (a, b) => b.ach.got / b.ach.total - a.ach.got / a.ach.total,
       g => `${g.ach.got} of ${g.ach.total}`,
     ),
-  crafted: c =>
-    some(
-      c,
-      'Crafted badges',
-      g => c.crafted[g.key],
-      (a, b) => c.crafted[b.key] - c.crafted[a.key],
-      g => `Level ${c.crafted[g.key]}`,
-    ),
+  crafted(c) {
+    const l = Object.values(c.G)
+      .filter(g => g.kind === 'game' && c.crafted[g.key])
+      .sort((a, b) => c.crafted[b.key] - c.crafted[a.key])
+      .slice(0, 8);
+    return l.length
+      ? box(
+          'Crafted badges',
+          `<div class="brow">${l.map(g => `<span title="${esc(g.name)}">${gameBadge(pic([...g.art.head, ...g.art.hero, ...g.art.cap]), c.crafted[g.key], 66, hue(g.name))}</span>`).join('')}</div>`,
+        )
+      : '';
+  },
   note: c => (c.p.note ? box(esc(c.p.noteTitle || 'About me'), `<p class="bio">${esc(c.p.note)}</p>`) : ''),
 };
 function some(c, title, has, order, note) {
@@ -784,7 +804,7 @@ const pages = {
   },
   badges: () => [
     'Badges',
-    `<h1 class="mh">Badges</h1><div class="mbox mlist">${D.sum.badges.map(b => `<div class="mline mbd">${badgeMark(b, 60)}<span class="gr"><b>${esc(b.name)}</b><small>${esc(badgeNote(b))}</small>${b.next ? bar(b.value, b.next) : ''}</span></div>`).join('')}</div>`,
+    `<h1 class="mh">Badges</h1><p class="msync bcnt">${D.sum.badges.filter(b => b.tier).length} of ${D.sum.badges.length} earned. Tap one to see what comes next.</p>${badgeLists()}`,
   ],
   settings: () => [
     'This phone',

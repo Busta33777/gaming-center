@@ -1515,66 +1515,202 @@ dd {
   box-shadow: inset 0 0 0 1.5px var(--c);
 }
 
-/* badges */
+/* badges: drawn in badge.js */
 .lm text,
-.svc text {
+.bd text {
   font-family: var(--font), 'Segoe UI', sans-serif;
   font-variant-numeric: tabular-nums;
 }
 .lm,
-.svc {
+.bd {
   flex: none;
   display: block;
 }
-.bm {
+.bd {
+  display: inline-block;
+  vertical-align: top;
+  overflow: visible;
+}
+.bfield {
+  fill: hsl(var(--h) 72% 46%);
+}
+.bgem {
+  fill: hsl(var(--h) 95% 66%);
+  stroke: #0b101b;
+  stroke-width: 1.2;
+}
+.bk1 .bfield {
+  fill: hsl(var(--h) 16% 40%);
+}
+.bk2 .bfield {
+  fill: hsl(var(--h) 38% 40%);
+}
+.bk3 .bfield {
+  fill: hsl(var(--h) 62% 42%);
+}
+.bk4 {
+  filter: drop-shadow(0 0 5px #a83cf088);
+}
+.bk5 {
+  filter: drop-shadow(0 0 7px #f5b52499);
+}
+.bk6 {
+  filter: drop-shadow(0 0 9px #ff4fa5aa);
+}
+.bk0 {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.bk0 .bfield {
+  fill: hsl(220 10% 30%);
+}
+.brays {
+  transform-origin: 60px 57px;
+  animation: brays 40s linear infinite;
+}
+@keyframes brays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.bshine {
+  transform: translateX(-20px) skewX(-18deg);
+  animation: bshine 5s ease-in-out infinite;
+}
+@keyframes bshine {
+  0%,
+  55% {
+    transform: translateX(-20px) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(230px) skewX(-18deg);
+  }
+}
+.bsp {
+  fill: #fff;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bsp 3.2s ease-in-out calc(var(--i) * 0.7s) infinite;
+}
+@keyframes bsp {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.25);
+    opacity: 0.4;
+  }
+}
+.gbd {
   position: relative;
+  display: inline-block;
+  flex: none;
   width: var(--s);
   height: var(--s);
-  display: grid;
-  place-items: center;
-  flex: none;
-  border-radius: 26%;
-  background: linear-gradient(150deg, hsl(var(--h) 75% 58%), hsl(calc(var(--h) + 25) 70% 30%));
-  box-shadow:
-    inset 0 0 0 3px #ffffff38,
-    inset 0 -8px 16px #0004;
 }
-.bm .ic {
-  width: 46%;
-  height: 46%;
-  color: #fff;
-}
-.bm > i {
+.gbd > .bd {
   position: absolute;
-  bottom: -5px;
-  font-style: normal;
-  font-weight: 750;
-  font-size: 11px;
-  padding: 1px 8px;
-  border-radius: 5px;
-  background: #0d121c;
-  color: #fff;
-  box-shadow: 0 0 0 1.5px #ffffff40;
+  inset: 0;
 }
-.bm.off {
-  background: var(--s2);
+.gbp {
+  position: absolute;
+  inset: 0;
+  background: hsl(var(--h) 45% 30%);
 }
-.bm.off .ic {
-  color: var(--mut);
+.gbp img {
+  position: absolute;
+  left: 18%;
+  top: 12%;
+  width: 64%;
+  height: 72%;
+  object-fit: cover;
 }
-.creatorm {
-  background: linear-gradient(150deg, #ffd778, #b3711a);
+.gb1 {
+  clip-path: circle(31.7% at 50% 47.5%);
+}
+.gb2 {
+  clip-path: polygon(37% 16%, 63% 16%, 81% 34%, 81% 61%, 63% 79%, 37% 79%, 19% 61%, 19% 34%);
+}
+.gb3 {
+  clip-path: polygon(50% 15%, 77% 22%, 79% 45%, 70% 66%, 50% 81%, 30% 66%, 21% 45%, 23% 22%);
+}
+.gb4 {
+  clip-path: polygon(50% 12%, 81% 30%, 81% 65%, 50% 83%, 19% 65%, 19% 30%);
+}
+.gb5 {
+  clip-path: polygon(50% 13%, 60% 20%, 77% 19%, 79% 38%, 73% 63%, 50% 82%, 27% 63%, 21% 38%, 23% 19%, 40% 20%);
+}
+.rk1 {
+  --rk: #a9b4c6;
+}
+.rk2 {
+  --rk: #4fd08a;
+}
+.rk3 {
+  --rk: #5aa9ff;
+}
+.rk4 {
+  --rk: #c77bff;
+}
+.rk5 {
+  --rk: #ffc647;
+}
+.rk6 {
+  --rk: #ff74ad;
+}
+.light .rk1 {
+  --rk: #566175;
+}
+.light .rk2 {
+  --rk: #13713f;
+}
+.light .rk3 {
+  --rk: #1a5fc0;
+}
+.light .rk4 {
+  --rk: #8420cc;
+}
+.light .rk5 {
+  --rk: #8a5a00;
+}
+.light .rk6 {
+  --rk: #c4175f;
+}
+.bsum {
+  margin: 4px 0 0;
+}
+.bsum b {
+  color: var(--tx);
+}
+.bsec {
+  margin-top: 26px;
 }
 .bgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
   gap: 14px;
 }
 .panel.bcard {
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform 0.16s,
+    border-color 0.16s;
+}
+.bcard:hover {
+  transform: translateY(-2px);
+  border-color: var(--rk, var(--a));
+}
+.bcard:is(.rk4, .rk5, .rk6) {
+  border-color: color-mix(in srgb, var(--rk) 45%, transparent);
+  background-image: linear-gradient(110deg, color-mix(in srgb, var(--rk) 15%, transparent), transparent 62%);
 }
 .bcard > div {
   flex: 1;
@@ -1585,12 +1721,48 @@ dd {
 .bcard em {
   display: block;
 }
-.bcard em {
+.bcard em,
+.binfo em,
+.mbd em {
   font-style: normal;
   font-size: 12px;
   font-weight: 650;
-  color: var(--at);
+  color: var(--rk, var(--mut));
+  margin: 2px 0 4px;
+}
+.binfo {
+  width: min(420px, 100%);
+  margin: 0 auto;
+}
+.binfo h2 {
+  margin: 14px 0 0;
+}
+.binfo em {
+  font-size: 15px;
+}
+.bsteps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 12px;
+  margin: 26px 0 8px;
+  text-align: center;
+}
+.bsteps > div {
+  opacity: 0.45;
+}
+.bsteps > .has,
+.bsteps > .next {
+  opacity: 1;
+}
+.bsteps b {
+  display: block;
   margin-top: 6px;
+  font-size: 12px;
+  color: var(--mut);
+}
+.bsteps .next b {
+  color: var(--tx);
 }
 .brow {
   display: flex;
@@ -1598,6 +1770,29 @@ dd {
   gap: 14px;
   align-items: center;
   margin-top: 12px;
+}
+.bmore summary {
+  margin-top: 14px;
+  width: max-content;
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--at);
+}
+.panel.sett {
+  position: relative;
+}
+.sett > .gbd {
+  position: absolute;
+  bottom: 9px;
+  right: 11px;
+}
+.sett:has(> .gbd) > :is(b, .pips, small) {
+  margin-right: 68px;
+}
+.lvb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 /* avatar */

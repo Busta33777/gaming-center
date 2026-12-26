@@ -164,6 +164,10 @@ async function refresh() {
       });
   }
 }
+const friendCount = () => {
+  const f = readJson(FRIENDS);
+  return f && f.account === lib.steam.account && Array.isArray(f.list) ? f.list.length : 0;
+};
 // Puts the whole library together. The other launchers don't say whose games they are, so on a PC with somebody else's Steam
 // account they don't count.
 function shelve() {
@@ -174,7 +178,7 @@ function shelve() {
   if (!mine) for (const g of more) if (!S.known[g.key]) g.guest = true;
   lib.games = [...main, ...more];
   lib.services = others.services();
-  if (ready) P.raise(S, lib.games);
+  if (ready) P.raise(S, lib.games, mine ? { friends: friendCount(), rare: ach.rare() } : {});
 }
 let drawing = false;
 function findArt() {
@@ -314,6 +318,7 @@ function publicState() {
 function change(fn) {
   const before = sum().level;
   const result = fn();
+  if (account.state() === 'in') P.raise(S, lib.games);
   const paid = P.payLevels(S, sum().level);
   save();
   return { result, before, paid, state: publicState(), sum: sum() };
@@ -917,6 +922,8 @@ const api = {
   craft: k => change(() => P.craft(S, k ? [game(k).key] : Object.keys(S.cards))),
   recycle: k => change(() => P.recycle(S, k ? [game(k).key] : Object.keys(S.cards))),
   buy: k => change(() => P.buyPack(S, game(k).key)),
+  // Some badges count things that don't change anything else, like ratings and notes.
+  tally: () => change(() => null),
   daily: () =>
     change(() =>
       P.daily(

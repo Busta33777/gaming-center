@@ -1,13 +1,15 @@
 // Everything visual the person can pick from: logo, accents, themes, avatars, backgrounds, frames, titles.
 
 // Logo: a "G" built from a crank and linkage, on a deep-to-bright blue disc.
+// The logo without its round background.
+export const logoLines = `<path d="M181 83 A69 69 0 1 0 197 128" fill="none" stroke="#fff" stroke-width="25" stroke-linecap="round"/>
+<path d="M112 114 L190 109 A21 21 0 0 1 193 150 L118 146 Z" fill="#fff"/>
+<circle cx="116" cy="130" r="32" fill="#fff"/><circle cx="116" cy="130" r="19" fill="none" stroke="#124a94" stroke-width="7"/>
+<circle cx="193" cy="129" r="29" fill="#fff"/><circle cx="193" cy="129" r="14" fill="#1a78c4"/>`;
 export const logo = (size = 32, id = 'lg') => `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 256 256" aria-hidden="true">
 <defs><linearGradient id="${id}" x1=".15" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#0b1a38"/><stop offset=".5" stop-color="#124a94"/><stop offset="1" stop-color="#25b4f2"/></linearGradient></defs>
 <circle cx="128" cy="128" r="124" fill="url(#${id})"/>
-<path d="M181 83 A69 69 0 1 0 197 128" fill="none" stroke="#fff" stroke-width="25" stroke-linecap="round"/>
-<path d="M112 114 L190 109 A21 21 0 0 1 193 150 L118 146 Z" fill="#fff"/>
-<circle cx="116" cy="130" r="32" fill="#fff"/><circle cx="116" cy="130" r="19" fill="none" stroke="#124a94" stroke-width="7"/>
-<circle cx="193" cy="129" r="29" fill="#fff"/><circle cx="193" cy="129" r="14" fill="#1a78c4"/></svg>`;
+${logoLines}</svg>`;
 
 export const accents = [
   ['tide', 'Tide', '#3b8cff', '#2fd4f0'],
@@ -972,33 +974,3 @@ export const showcases = [
 ].map(([id, name]) => ({ id, name }));
 export const cardNames = ['Opening Act', 'Side Quest', 'Checkpoint', 'Critical Hit', 'Boss Fight', 'Final Form'];
 export const rarities = ['Common', 'Uncommon', 'Rare', 'Epic'];
-
-// Years of service: Gaming Center's own medal. The ring has one segment for every year, and the colors change every five years.
-const SERVICE = [
-  ['#7df0c8', '#1fae8e'],
-  ['#8fd0ff', '#2f7df0'],
-  ['#e3a6ff', '#7b4dff'],
-  ['#ffc48a', '#f0562f'],
-  ['#fff0b0', '#e0a02a'],
-];
-let svcId = 0;
-export function service(y, s) {
-  const [a, b] = SERVICE[Math.min(4, Math.floor(y / 5))],
-    id = 'svc' + ++svcId,
-    small = s < 70,
-    at = (d, r) => {
-      const t = ((d - 90) * Math.PI) / 180;
-      return `${(60 + r * Math.cos(t)).toFixed(2)} ${(60 + r * Math.sin(t)).toFixed(2)}`;
-    };
-  const hex = r => 'M' + [0, 60, 120, 180, 240, 300].map(d => at(d, r)).join('L') + 'Z',
-    step = 360 / y,
-    gap = y === 1 ? 0 : Math.min(9, step * 0.3);
-  const ring =
-    y === 1
-      ? '<circle cx="60" cy="60" r="35"/>'
-      : Array.from(
-          { length: y },
-          (_, i) => `<path d="M${at(i * step + gap / 2, 35)}A35 35 0 ${step - gap > 180 ? 1 : 0} 1 ${at((i + 1) * step - gap / 2, 35)}"/>`,
-        ).join('');
-  return `<svg class="svc" width="${s}" height="${s}" viewBox="0 0 120 120" role="img" aria-label="${y} ${y === 1 ? 'year' : 'years'} of service"><defs><linearGradient id="${id}a" gradientUnits="userSpaceOnUse" x1="20" y1="14" x2="100" y2="106"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><radialGradient id="${id}b" cx=".5" cy=".25" r=".9"><stop offset="0" stop-color="${b}" stop-opacity=".55"/><stop offset="1" stop-color="${b}" stop-opacity=".08"/></radialGradient></defs><path d="${hex(52)}" fill="#0d1220" stroke="url(#${id}a)" stroke-width="7" stroke-linejoin="round"/><path d="${hex(47)}" fill="url(#${id}b)"/><g fill="none" stroke="url(#${id}a)" stroke-width="5">${ring}</g><text x="60" y="${small ? 61 : 56}" text-anchor="middle" dominant-baseline="central" font-size="${small ? 36 : 31}" font-weight="800" fill="#fff">${y}</text>${small ? '' : `<text x="60" y="80" text-anchor="middle" font-size="9.500" font-weight="750" letter-spacing=".8" fill="${a}">${y === 1 ? 'YEAR' : 'YEARS'}</text>`}</svg>`;
-}

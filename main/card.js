@@ -25,18 +25,8 @@ const HEX = ['accentA', 'accentB'];
 const NUM = { bgDim: [0, 90], bgBlur: [0, 30], radius: [0, 28], glass: [20, 100] };
 const SHOWS = ['favorite', 'stats', 'badges', 'cards', 'grid', 'recent', 'top', 'achievements', 'note', 'crafted'];
 const GAME_SHOWS = ['favorite', 'stats', 'cards', 'grid', 'recent', 'top', 'achievements', 'crafted'];
-const BADGES = {
-  service: ['Years of Service'],
-  creator: ['Creator of Gaming Center'],
-  collector: ['Collector', 'games owned'],
-  veteran: ['Time Served', 'hours played'],
-  explorer: ['Explorer', 'games played'],
-  perfection: ['Perfectionist', 'games at 100%'],
-  ripper: ['Pack Ripper', 'packs opened'],
-  artisan: ['Artisan', 'badges crafted'],
-  crossover: ['Crossover'],
-};
-const GAME_BADGES = ['collector', 'veteran', 'explorer', 'perfection', 'crossover'];
+const { INFO, badge, service, creator: creatorBadge } = require('./badges');
+const BADGES = Object.keys(INFO).length;
 const ART = ['cap', 'hero', 'logo', 'head'];
 
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -91,7 +81,7 @@ function build({ save, library, sum, name, owner, version, games }) {
     profile,
     level: { level: sum.level, into: sum.into, need: sum.need, max: sum.max },
     badges: sum.badges
-      .filter(b => b.tier && b.id !== 'creator' && (games || !GAME_BADGES.includes(b.id)))
+      .filter(b => b.tier && b.id !== 'creator' && !INFO[b.id].own && (games || !INFO[b.id].games))
       .map(({ id, tier, value, next, years, since }) => ({ id, tier, value, next, years, since })),
     totals: { cards: save.totals.cards, crafted: save.totals.crafted },
   };
@@ -215,22 +205,19 @@ function clean(raw, { creator = false, banned = () => false } = {}) {
     level = int(lv.level, 9999);
   const seen = new Set(),
     list = [];
-  for (const b of arr(c.badges, 12).map(obj)) {
-    if (!Object.hasOwn(BADGES, b.id) || b.id === 'creator' || seen.has(b.id)) continue;
+  for (const b of arr(c.badges, BADGES).map(obj)) {
+    if (!Object.hasOwn(INFO, b.id) || b.id === 'creator' || INFO[b.id].own || seen.has(b.id)) continue;
     seen.add(b.id);
-    const since = arr(b.since, 3);
-    if (b.id === 'service' && !(int(b.years, 60) && since.length === 3 && since.every(Number.isInteger) && since[0] > 2002)) continue;
-    list.push({
-      id: b.id,
-      name: BADGES[b.id][0],
-      unit: BADGES[b.id][1] || '',
-      tier: int(b.tier, b.id === 'service' ? 60 : 10),
-      value: int(b.value, 1e9),
-      next: int(b.next, 1e9) || null,
-      ...(b.id === 'service' ? { years: int(b.years, 60), since } : {}),
-    });
+    if (b.id === 'service') {
+      const since = arr(b.since, 3),
+        years = int(b.years, 60);
+      if (years && since.length === 3 && since.every(Number.isInteger) && since[0] > 2002) list.push(service(years, since));
+      continue;
+    }
+    const x = badge(b.id, INFO[b.id].single ? int(b.tier, 1) : int(b.value, 1e9));
+    if (x.tier) list.push(x);
   }
-  if (creator) list.splice(seen.has('service') ? 1 : 0, 0, { id: 'creator', name: BADGES.creator[0], tier: 1 });
+  if (creator) list.splice(seen.has('service') ? 1 : 0, 0, creatorBadge());
   const totals = obj(c.totals),
     stats = c.stats ? { games: int(obj(c.stats).games, 1e6), minutes: int(obj(c.stats).minutes, 1e9) } : null;
   profile.showcases = (profile.showcases || []).filter(x => (x !== 'stats' || stats) && (x !== 'favorite' || profile.favGame));

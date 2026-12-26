@@ -55,6 +55,7 @@ const telling = () =>
 const isPublic = () => telling()?.[1].shared === true;
 const isPrivate = () => !isPublic() && Object.values(index).filter(x => x.shared === false).length > 2;
 const saved = app => (at.account && readJson(file(at, app))) || null;
+const rare = () => Object.values(index).reduce((a, x) => a + (x.rare || 0), 0);
 const counts = app => (index[app]?.total ? { got: index[app].got, total: index[app].total } : null);
 
 // ---- Steam's page for one game ----
@@ -361,4 +362,4 @@ const latest = n =>
     .sort((a, b) => b.at - a.at)
     .slice(0, n);
 
-module.exports = { folder, latest, use, start, load, saved, counts, overview, parse, local, isPublic, isPrivate };
+module.exports = { rare, folder, latest, use, start, load, saved, counts, overview, parse, local, isPublic, isPrivate };

@@ -70,7 +70,7 @@ If you forget your password, your recovery code or your linked Steam account get
 Once your Steam account is linked, sharing is on: a copy of your profile goes online, and anyone signed in to Gaming Center can visit it.
 
 - Shared: your Steam ID, name, level, badges, best cards, and how your profile looks and reads, with the games, playtime and achievements in your showcases
-- Never shared: notes on games, ratings, collections, hidden games, your location, and pictures from your PC
+- Never shared: notes on games, ratings, collections, hidden games, your location, pictures from your PC, and the badges that count your notes, ratings, collections, favorites, beaten games and friends
 - Your games are left out if you turn off "Include my games", or if your Steam game details are private. The app checks that about once a day while it is open
 
 "Let people visit my profile" in Settings turns sharing off and deletes the online copy. A copy that hasn't been updated for six months is deleted too. You can read exactly what is sent in [`main/card.js`](main/card.js).
@@ -100,7 +100,7 @@ Disconnecting in Settings deletes the copy, and so does disconnecting your last 
 | `tools/` | The scripts that sign a new version and put the phone app together |
 | `build/` | The app's icon and logo |
 
-Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/others.js`](main/others.js) finds those from every other service, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, [`main/account.js`](main/account.js) signs you in and keeps your PCs the same, [`main/share.js`](main/share.js) sends and gets profiles, [`main/chat.js`](main/chat.js) shows Steam Chat, [`ui/edit.js`](ui/edit.js) is the profile editor on both your PC and phone, and [`main/main.js`](main/main.js) ties it all together.
+Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/others.js`](main/others.js) finds those from every other service, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, [`main/badges.js`](main/badges.js) has every badge and what it takes, [`ui/badge.js`](ui/badge.js) draws them, [`main/account.js`](main/account.js) signs you in and keeps your PCs the same, [`main/share.js`](main/share.js) sends and gets profiles, [`main/chat.js`](main/chat.js) shows Steam Chat, [`ui/edit.js`](ui/edit.js) is the profile editor on both your PC and phone, and [`main/main.js`](main/main.js) ties it all together.
 
 ## Build it yourself
 

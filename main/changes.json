@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.11.0",
+    "date": "2026-12-26",
+    "changes": [
+      "64 badges to collect instead of 9, for your library, playtime, genres, achievements, cards and more. Most have 10 levels",
+      "All badges have new artwork. They start out Common and look better as they level up: Uncommon, Rare, Epic, Legendary and Mythic",
+      "Badges you craft from cards show the game’s picture in a frame that gets better with every level",
+      "Pick a badge to see all its looks and what the next level needs",
+      "A message tells you when a badge goes up"
+    ]
+  },
+  {
     "version": "1.10.0",
     "date": "2026-12-26",
     "changes": [
