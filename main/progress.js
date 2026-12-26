@@ -43,7 +43,8 @@ function levelFor(xp) {
 
 const earned = min => (min < 30 ? 0 : 1 + Math.floor((min - 30) / 60));
 const nextPackIn = min => (min < 30 ? 30 - min : 60 - ((min - 30) % 60));
-const available = (s, g) => (g.kind !== 'game' ? 0 : Math.max(0, earned(g.minutes) + (s.bonus[g.key] || 0) - (s.opened[g.key] || 0)));
+const available = (s, g) =>
+  g.kind !== 'game' || g.guest ? 0 : Math.max(0, earned(g.minutes) + (s.bonus[g.key] || 0) - (s.opened[g.key] || 0));
 
 const rnd = () => crypto.randomInt(0, 2 ** 32) / 2 ** 32;
 function roll() {
@@ -181,9 +182,24 @@ const TIERS = {
   ripper: [1, 25, 100, 500, 1000, 5000, 10000],
   artisan: [1, 5, 25, 50, 100, 250, 500, 1000],
 };
+// Games from a Steam or Epic account that isn't the person's own don't count.
+function totals(lib) {
+  const g = lib.filter(x => x.kind === 'game' && !x.guest);
+  return {
+    collector: g.length,
+    veteran: Math.floor(g.reduce((a, x) => a + x.minutes, 0) / 60),
+    explorer: g.filter(x => x.minutes >= 30).length,
+    perfection: g.filter(x => x.ach && x.ach.got >= x.ach.total).length,
+    crossover: +(g.some(x => x.store === 'epic') && g.some(x => x.store === 'steam')),
+  };
+}
+// The most this person has ever had. It keeps their level the same on a PC that can't see their whole library.
+function raise(s, lib) {
+  for (const [k, v] of Object.entries(totals(lib))) if (v > (s.peak[k] || 0)) s.peak[k] = v;
+}
 function badges(s, lib, owner, joined) {
-  const g = lib.filter(x => x.kind === 'game');
-  const hours = g.reduce((a, x) => a + x.minutes, 0) / 60;
+  const now = totals(lib),
+    best = k => Math.max(now[k], s.peak?.[k] || 0);
   const tier = (id, name, value, unit) => {
     const t = TIERS[id];
     const n = t.filter(x => value >= x).length;
@@ -194,14 +210,14 @@ function badges(s, lib, owner, joined) {
   if (y > 0) out.push({ id: 'service', name: 'Years of Service', years: y, tier: y, since: joined, xp: y * XP_PER_YEAR });
   if (owner) out.push({ id: 'creator', name: 'Creator of Gaming Center', tier: 1, xp: 500 });
   out.push(
-    tier('collector', 'Collector', g.length, 'games owned'),
-    tier('veteran', 'Time Served', hours, 'hours played'),
-    tier('explorer', 'Explorer', g.filter(x => x.minutes >= 30).length, 'games played'),
-    tier('perfection', 'Perfectionist', g.filter(x => x.ach && x.ach.got >= x.ach.total).length, 'games at 100%'),
+    tier('collector', 'Collector', best('collector'), 'games owned'),
+    tier('veteran', 'Time Served', best('veteran'), 'hours played'),
+    tier('explorer', 'Explorer', best('explorer'), 'games played'),
+    tier('perfection', 'Perfectionist', best('perfection'), 'games at 100%'),
     tier('ripper', 'Pack Ripper', s.totals.packs, 'packs opened'),
     tier('artisan', 'Artisan', s.totals.crafted, 'badges crafted'),
   );
-  const both = g.some(x => x.store === 'epic') && g.some(x => x.store === 'steam');
+  const both = best('crossover') > 0;
   out.push({ id: 'crossover', name: 'Crossover', tier: both ? 1 : 0, max: 1, xp: both ? 250 : 0 });
   return out;
 }
@@ -266,6 +282,9 @@ const blank = () => ({
   meta: {},
   collections: [],
   settings: {},
+  peak: {}, // see raise()
+  edited: 0, // the last profile change that came from a phone
+  sync: {}, // see merge.js
 });
 
 module.exports = {
@@ -285,6 +304,7 @@ module.exports = {
   buyPack,
   daily,
   badges,
+  raise,
   summary,
   payLevels,
   blank,

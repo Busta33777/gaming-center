@@ -1,11 +1,13 @@
-// The small online service behind "visit a friend" and the phone app. It keeps one shared profile per person and, only for people
-// who connected a phone, one private copy of their library that nobody but their own phone can open. No passwords, no email
-// addresses and no visitor logs. It runs on Cloudflare Workers with a D1 database (see schema.sql).
+// The small online service behind Gaming Center accounts (account.js), "visit a friend" and the phone app. Here it keeps one shared
+// profile per person and, only for people who connected a phone, one private copy of their library that nobody but their own phone
+// can open. No email addresses and no visitor logs. It runs on Cloudflare Workers with a D1 database (see schema.sql).
 //
-// Who somebody is comes from Steam's own sign-in page. After it, the browser is sent back to the Gaming Center that is running on
+// Which Steam account somebody has comes from Steam's own sign-in page. After it, the browser is sent back to the Gaming Center that is running on
 // that same PC, which swaps a one-time code for a key. Only a hash of each key is kept here.
 import friends from '../main/friends.js';
 import cards from '../main/card.js';
+import { account, tidy } from './account.js';
+import { HEAD, json, no, size, sha, secret, body } from './common.js';
 
 const STEAM = 'https://steamcommunity.com/openid/login';
 const MAX_CARD = 49152;
@@ -13,13 +15,6 @@ const CODE_LIFE = 300000;
 const KEYS_EACH = 8; // PCs per person
 const KEEP = 180 * 86400000; // profiles nobody has updated for this long are deleted
 
-const enc = new TextEncoder();
-const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
-const secret = () => hex(crypto.getRandomValues(new Uint8Array(32)));
-const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
-const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...HEAD, 'content-type': 'application/json' } });
-const no = (status, error) => json({ error }, status);
 const page = (title, text, status = 200) =>
   new Response(
     `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>body{background:#0a0e16;color:#eef2f9;font:16px/1.5 system-ui,sans-serif;display:grid;place-content:center;min-height:90vh;margin:0;padding:20px;text-align:center}p{color:#a3afc3}</style><h1>${title}</h1><p>${text}</p></html>`,
@@ -113,6 +108,7 @@ async function token(req, env) {
     now = Date.now();
   await env.DB.batch([
     env.DB.prepare('INSERT INTO keys (hash, id, at) VALUES (?, ?, ?)').bind(await sha(key), row.id, now),
+    env.DB.prepare('INSERT INTO proofs (hash, steam, at) VALUES (?, ?, ?)').bind(await sha(key), row.id, now),
     env.DB.prepare('DELETE FROM keys WHERE id = ?1 AND hash NOT IN (SELECT hash FROM keys WHERE id = ?1 ORDER BY at DESC LIMIT ?2)').bind(
       row.id,
       KEYS_EACH,
@@ -132,17 +128,6 @@ async function who(req, env) {
 }
 
 // ---- profiles ----
-async function body(req, max) {
-  if (+req.headers.get('content-length') > max) return null;
-  const t = await req.text();
-  if (enc.encode(t).length > max) return null;
-  try {
-    const o = JSON.parse(t);
-    return o && typeof o === 'object' && !Array.isArray(o) ? o : null;
-  } catch {
-    return null;
-  }
-}
 async function put(req, env, me) {
   const b = await body(req, MAX_CARD);
   if (!b || b.v !== 1) return no(400, 'That profile couldn’t be read.');
@@ -174,11 +159,12 @@ async function here(req, env) {
 
 // ---- the phone app ----
 // The PC asks for a short code, the phone sends it back once, and gets a key of its own in a cookie that scripts can't read. That
-// key can only look: it can't change or delete a profile.
+// key can look, and it can leave changes to its own person's profile here. Only their PC picks those up, checks and saves them.
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0, O, 1, I or L
 const PAIR_LIFE = 600000;
 const PHONES_EACH = 5;
 const PARTS = { main: 1000000, ach: 1900000 };
+const EDIT = 900000; // waiting profile changes, pictures included
 const COOKIE = '__Host-gc';
 const cookie = (v, age) => `${COOKIE}=${v}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Strict`;
 const setKey = k => cookie(k, 400 * 86400);
@@ -261,6 +247,39 @@ async function getData(url, env, me) {
   const d = await env.DB.prepare('SELECT data, at FROM phonedata WHERE id = ? AND part = ?').bind(me, part).first();
   return new Response(new Uint8Array(d.data), { headers: { ...HEAD, 'content-type': 'application/gzip', 'x-at': String(d.at) } });
 }
+// Changes wait here until the person's PC is on. New ones are added to those already waiting.
+const plain = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+const waiting = (env, me) => env.DB.prepare("SELECT data, at FROM phonedata WHERE id = ? AND part = 'edit'").bind(me).first();
+async function putEdit(req, env, me) {
+  const b = await body(req, EDIT);
+  if (!b) return no(413, 'That’s too big. Try a smaller picture.');
+  for (let i = 0; i < 4; i++) {
+    const old = await waiting(env, me),
+      had = old ? JSON.parse(old.data) : {},
+      photos = { ...plain(had.photos), ...plain(b.photos) },
+      fields = { ...plain(had.fields), ...plain(b.fields) };
+    // Picking a drawn one again takes back a picture that was still waiting.
+    for (const k in photos) if (k in plain(b.fields) && !(k in plain(b.photos))) delete photos[k];
+    const data = JSON.stringify({ fields, photos });
+    if (size(data) > EDIT) return no(413, 'Too much is waiting for your PC. Open Gaming Center there, then try again.');
+    const at = Math.max(Date.now(), (old?.at || 0) + 1);
+    const r = await env.DB.prepare(
+      "INSERT INTO phonedata (id, part, data, at) VALUES (?1, 'edit', ?2, ?3) ON CONFLICT (id, part) DO UPDATE SET data = ?2, at = ?3 WHERE phonedata.at = ?4",
+    )
+      .bind(me, data, at, old?.at || 0)
+      .run();
+    if (r.meta.changes) return json({ at });
+  }
+  return no(409, 'Try again in a moment.');
+}
+async function getEdit(env, me) {
+  const r = await waiting(env, me);
+  return json(r ? { ...JSON.parse(r.data), at: r.at } : { at: 0 });
+}
+async function dropEdit(env, me, at) {
+  await env.DB.prepare("DELETE FROM phonedata WHERE id = ? AND part = 'edit' AND at = ?").bind(me, at).run();
+  return json({ ok: true });
+}
 // Straight from the person's own public Steam page, so it works while their PC is off. Shared by their phones for a moment.
 const lists = new Map();
 async function steamNow(env, me) {
@@ -296,6 +315,8 @@ async function phone(req, env, url, at) {
   if (!row) return no(401, 'This phone isn’t connected.');
   const answer = async () => {
     if (at === 'GET /phone/data') return getData(url, env, row.id);
+    if (at === 'POST /phone/edit') return putEdit(req, env, row.id);
+    if (at === 'GET /phone/edit') return json({ at: (await waiting(env, row.id))?.at || 0 });
     if (at === 'GET /phone/friends') return steamNow(env, row.id);
     if (at === 'POST /phone/here') return here(req, env);
     if (at === 'POST /phone/leave') {
@@ -324,12 +345,19 @@ async function route(req, env) {
   if (at === 'GET /login') return login(url, env);
   if (at === 'GET /back') return back(url, env);
   if (at === 'POST /token') return token(req, env);
-  if (url.pathname.startsWith('/phone/') && !['POST /phone/code', 'PUT /phone/data'].includes(at)) return phone(req, env, url, at);
+  if (/^\/account(\/|$)/.test(url.pathname)) return account(req, env, url, at);
+  if (
+    url.pathname.startsWith('/phone/') &&
+    !['POST /phone/code', 'PUT /phone/data', 'GET /phone/edits', 'DELETE /phone/edits'].includes(at)
+  )
+    return phone(req, env, url, at);
   const me = await who(req, env);
   if (!me) return no(401, 'Sign in again.');
   if (at === 'GET /phone') return json({ phones: await phonesOf(env, me) });
   if (at === 'POST /phone/code') return newCode(env, me);
   if (at === 'PUT /phone/data') return putData(req, env, me, url.searchParams.get('part'));
+  if (at === 'GET /phone/edits') return getEdit(env, me);
+  if (at === 'DELETE /phone/edits') return dropEdit(env, me, +url.searchParams.get('at') || 0);
   if (at === 'DELETE /phone') return forget(env, me);
   if (at === 'PUT /me') return put(req, env, me);
   if (at === 'DELETE /me') {
@@ -350,7 +378,7 @@ export default {
       return no(500, 'Something went wrong.');
     }
   },
-  // Once a day: old sign-in leftovers and long unused profiles go.
+  // Once a day: old sign-in leftovers, and long unused profiles and accounts go.
   async scheduled(event, env) {
     const now = Date.now();
     await env.DB.batch([
@@ -365,6 +393,7 @@ export default {
       env.DB.prepare(
         'DELETE FROM phonedata WHERE at < ? OR (id NOT IN (SELECT id FROM phonekeys) AND id NOT IN (SELECT id FROM pairs))',
       ).bind(now - KEEP),
+      ...tidy(env, now),
     ]);
   },
 };

@@ -20,9 +20,17 @@ import {
   badgeNote,
   avatarOf,
   styledName,
+  bigPic,
+  friendPic,
+  friendPicBig,
   bar,
   cardOf,
+  setLight,
+  isLight,
+  lookClass,
+  faceSize,
 } from './look.js';
+import { TABS as PARTS, editBody, picked, looked, lookAny, moved, shown } from './edit.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const STATUS = { playing: 'Playing', backlog: 'Backlog', beaten: 'Beaten', shelved: 'Shelved' };
@@ -36,13 +44,30 @@ const TABS = [
 ];
 const wide = matchMedia('(min-width: 700px)');
 
+// ---- light and dark ----
+// The iPhone app (App.swift) tells the phone too, so the clock at the top stays readable. The first version of that app can't, and
+// always says the phone is dark.
+const native = window.webkit?.messageHandlers,
+  first_app = !!native?.tap && !native.look;
+const day = matchMedia('(prefers-color-scheme: light)');
+const mode = () => (first_app ? 'dark' : localStorage.getItem('gc-mode') || 'auto');
+function shade() {
+  const m = mode();
+  setLight(m === 'auto' ? day.matches : m === 'light');
+  document.documentElement.classList.toggle('web', !native?.tap);
+  native?.look?.postMessage(m);
+  if (D) paint();
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+}
+
 let D = null, // what the PC sent
   at = 0,
   G = {},
   A = null, // every achievement, loaded when first needed
   F = { list: [], at: 0, me: null, live: false, error: '' },
   HERE = {}, // friends who have a Gaming Center profile
-  offline = false;
+  offline = false,
+  E = { fields: {}, photos: {}, next: {}, nextPhotos: {}, at: 0, saved: 0, error: '' }; // profile changes the PC doesn't have yet
 const VS = {}; // visited profiles
 
 // ---- talking to the service ----
@@ -74,6 +99,8 @@ async function load(part, have) {
 }
 async function forget() {
   await caches.delete(DATA);
+  localStorage.removeItem('gc-edit');
+  E = { ...BLANK };
   D = A = null;
   at = 0;
   F = { list: [], at: 0, me: null, live: false, error: '' };
@@ -86,6 +113,11 @@ function take(x) {
   at = x.at;
   G = Object.fromEntries(D.games.map(g => [g.key, { ...g, art: { cap: [], hero: [], logo: [], head: [], icon: [], ...g.art } }]));
   if (!F.live && D.friends) F = { ...F, list: D.friends.list.map(f => ({ ...f, state: 'offline', game: '' })), at: D.friends.at };
+  if (E.at && D.edited >= E.at)
+    keepEdit({ fields: E.next, photos: E.nextPhotos, next: E.next, nextPhotos: E.nextPhotos, at: 0, saved: Date.now() });
+  shade();
+}
+function paint() {
   const st = document.documentElement.style;
   for (const [k, v] of Object.entries(colors(profile()))) st.setProperty(k, v);
 }
@@ -101,6 +133,7 @@ async function refresh(by_hand) {
       A = null;
     }
     offline = false;
+    sendEdit();
     if (x) draw(true);
     await getFriends();
     if (by_hand) say(x ? 'Updated' : 'Everything is up to date');
@@ -163,7 +196,8 @@ const to = (tab, kind, id) => `#${tab}${kind ? `/${kind}${id ? '~' + encodeURICo
 const link = (kind, id) => `href="${esc(to(route().tab, kind, id))}"`;
 
 // ---- small pieces ----
-const profile = () => ({ ...DEF, name: 'Player', ...D.profile });
+const profile = () => ({ ...DEF, name: 'Player', ...D.profile, ...E.fields });
+const picture = (k, sent) => E.photos[k] || (E.fields[k] === null ? null : sent);
 const games = () => Object.values(G).filter(g => g.kind === 'game');
 const recent = () =>
   games()
@@ -179,7 +213,7 @@ const store = g => (g.store === 'steam' ? 'Steam' : 'Epic Games');
 const dot = s => `<i class="sd s-${s === 'in-game' ? 'game' : s}" aria-hidden="true"></i>`;
 const pct = a => Math.floor((a.got / a.total) * 100);
 const face = f =>
-  `<span class="fp-av s-${f.state}" style="--h:${hue(f.name)}"><span>${esc([...f.name][0] || '?').toUpperCase()}${f.img ? pic([f.img]) : ''}</span>${dot(f.state)}</span>`;
+  `<span class="fp-av s-${f.state}" style="--h:${hue(f.name)}"><span>${esc([...f.name][0] || '?').toUpperCase()}${friendPic(f)}</span>${dot(f.state)}</span>`;
 const box = (title, body, c = '') => `<section class="mbox ${c}">${title ? `<h2>${title}</h2>` : ''}${body}</section>`;
 const line = (g, note, h = link('game', g.key)) =>
   `<a class="mline" ${h}>${thumb(g)}<span class="gr"><b>${esc(g.name)}</b><small>${note}</small></span></a>`;
@@ -187,8 +221,7 @@ const seg = (name, now, l) =>
   `<div class="seg mseg" role="group">${l.map(([v, t]) => `<button data-set="${name}" data-v="${v}" aria-pressed="${now === v}">${t}</button>`).join('')}</div>`;
 const time = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const when = t => (new Date(t).toDateString() === new Date().toDateString() ? time(t) : `${ago(t / 1000).toLowerCase()}`);
-const myFace = s =>
-  avatarOf(profile(), D.pictures?.avatar ? `<img src="${esc(D.pictures.avatar)}" alt="">` : art.avatarSvg(profile().avatar), s);
+const myFace = s => avatarOf(profile(), mine().face ? `<img src="${esc(mine().face)}" alt="">` : art.avatarSvg(profile().avatar), s);
 const synced = () => `<p class="msync">${offline ? 'No connection. ' : ''}Last change from your PC: ${when(at)}</p>`;
 
 // ---- lists: the left side of the fold ----
@@ -345,7 +378,7 @@ const lists = {
   },
   me() {
     const row = (k, i, t, d) => `<a class="mline mgo" ${link(k)}>${ic(i)}<span class="gr"><b>${t}</b><small>${d}</small></span></a>`;
-    const links = `<div class="mbox mlist">${row('stats', 'chart', 'Playtime stats', `${n0(most().reduce((a, g) => a + g.minutes, 0) / 60)} hours in all`)}${row('cards', 'cards', 'Cards', `${n0(D.totals.cards)} found, ${plural(D.totals.crafted, 'badge')} crafted`)}${row('badges', 'cup', 'Badges', plural(D.sum.badges.filter(b => b.tier).length, 'badge'))}${row('settings', 'gear', 'This phone', 'Connection and privacy')}</div>`;
+    const links = `<a class="btn pri big mout" ${link('edit')}>${ic('brush')}Edit profile</a><div class="mbox mlist">${row('stats', 'chart', 'Playtime stats', `${n0(most().reduce((a, g) => a + g.minutes, 0) / 60)} hours in all`)}${row('cards', 'cards', 'Cards', `${n0(D.totals.cards)} found, ${plural(D.totals.crafted, 'badge')} crafted`)}${row('badges', 'cup', 'Badges', plural(D.sum.badges.filter(b => b.tier).length, 'badge'))}${row('settings', 'gear', 'This phone', 'Light or dark, connection and privacy')}</div>`;
     return person({ ...mine(), links }) + synced();
   },
 };
@@ -362,8 +395,8 @@ const mine = () => ({
   totals: D.totals,
   owner: D.owner,
   stats: { games: games().length, minutes: games().reduce((a, g) => a + g.minutes, 0) },
-  face: D.pictures?.avatar,
-  back: D.pictures?.background,
+  face: picture('avatarFile', D.pictures?.avatar),
+  back: profile().backgroundGame && !E.photos.backgroundFile ? null : picture('backgroundFile', D.pictures?.background),
   state: F.me,
 });
 const allCards = c =>
@@ -466,10 +499,10 @@ function person(c) {
   const vars = Object.entries({ ...colors(p), '--grad': 'linear-gradient(120deg, var(--a), var(--b))', '--rs': 'calc(var(--r) * 0.65)' })
     .map(([k, v]) => `${k}:${v}`)
     .join(';');
-  return `<div class="mper" style="${esc(vars)}"><header><div class="mbg">${sceneOf(p, image)}</div>${avatarOf(p, c.face ? pic([c.face]) : art.avatarSvg(p.avatar), 104)}
+  return `<div class="mper ${lookClass(p)}" style="${esc(vars)}"><header><div class="mbg">${sceneOf(p, image)}</div>${avatarOf(p, c.picture || (c.face ? pic([c.face]) : art.avatarSvg(p.avatar)), faceSize({ ...p, layout: '' }, 104))}
     <div class="mpn">${styledName(p, 'h1')}${c.owner ? `<span class="creator cs-${esc(p.creatorStyle)}">${art.logo(15, 'ct')}<b>${esc(p.creatorText || 'CREATOR')}</b></span>` : ''}</div>
     ${c.state ? `<small class="mst">${dot(c.state)}${c.playing ? `Playing ${esc(c.playing)}` : NOW[c.state]}</small>` : ''}${t && t.id !== 'none' ? `<span class="ttl">${esc(t.name)}</span>` : ''}${p.tagline ? `<p>${esc(p.tagline)}</p>` : ''}${p.mood || p.location ? `<p class="mut">${[p.mood, p.location].filter(Boolean).map(esc).join(' · ')}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
-    <div class="mlv">${levelMark(c.sum.level, 58)}<div class="gr"><b>Level ${n0(c.sum.level)}</b>${bar(c.sum.into, c.sum.need)}<small>${c.sum.max ? 'Max level' : `${n0(c.sum.into)} of ${n0(c.sum.need)} XP`}</small></div>${c.sum.badges.some(b => b.id === 'service') ? badgeMark(by(c.sum.badges, 'service'), 58) : ''}</div></header>
+    ${c.sum ? `<div class="mlv">${levelMark(c.sum.level, 58)}<div class="gr"><b>Level ${n0(c.sum.level)}</b>${bar(c.sum.into, c.sum.need)}<small>${c.sum.max ? 'Max level' : `${n0(c.sum.into)} of ${n0(c.sum.need)} XP`}</small></div>${c.sum.badges.some(b => b.id === 'service') ? badgeMark(by(c.sum.badges, 'service'), 58) : ''}</div>` : ''}</header>
     ${c.links || ''}${(p.showcases || []).map(s => shows[s]?.(c) || '').join('')}</div>`;
 }
 
@@ -514,7 +547,131 @@ function achRows(g) {
       .join('') || '<p class="mut">Nothing here.</p>'
   }</div>`;
 }
+// ---- editing my profile ----
+// A change shows here right away and goes to the online service, where the PC picks it up, checks it and saves it. Until the PC says
+// so, it is remembered on this phone. next: what still has to be sent.
+const BLANK = { fields: {}, photos: {}, next: {}, nextPhotos: {}, at: 0, saved: 0, error: '' };
+function keepEdit(o) {
+  E = { ...E, ...o };
+  try {
+    localStorage.setItem('gc-edit', JSON.stringify(E));
+  } catch {
+    /* only matters if the app is closed before the PC has it */
+  }
+}
+const unsent = () => Object.keys(E.next).length + Object.keys(E.nextPhotos).length > 0;
+const editNote = () =>
+  E.error
+    ? E.error
+    : unsent()
+      ? 'Sending'
+      : E.at
+        ? 'Sent. Your PC saves it while Gaming Center is open there.'
+        : E.saved
+          ? 'Saved on your PC'
+          : 'Changes show here right away and are saved on your PC.';
+let part = 'looks',
+  sendTimer = null,
+  sending = false;
+function change(fields, photos = {}) {
+  const left = o => Object.fromEntries(Object.entries(o).filter(([k]) => !(k in fields)));
+  keepEdit({
+    fields: { ...E.fields, ...fields },
+    photos: { ...left(E.photos), ...photos },
+    next: { ...E.next, ...fields },
+    nextPhotos: { ...left(E.nextPhotos), ...photos },
+    error: '',
+  });
+  shade();
+  draw(true);
+  clearTimeout(sendTimer);
+  sendTimer = setTimeout(sendEdit, 900);
+}
+async function sendEdit() {
+  if (sending || !unsent()) return;
+  sending = true;
+  const { next, nextPhotos } = E;
+  try {
+    const { at: sent } = await (await post('edit', { fields: next, photos: nextPhotos })).json();
+    // Whatever was changed again while this was on its way is sent next.
+    const rest = (now, was) => Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== was[k]));
+    keepEdit({ at: sent, next: rest(E.next, next), nextPhotos: rest(E.nextPhotos, nextPhotos), error: '' });
+  } catch (e) {
+    if (e instanceof Out) return;
+    keepEdit({ error: e.message });
+  } finally {
+    sending = false;
+    note();
+  }
+  if (unsent()) sendEdit();
+}
+const note = () => $('#mst') && ($('#mst').textContent = editNote());
+// The PC looks once a minute, so this asks often enough to say "saved" soon after, and stops when nothing is waiting.
+setInterval(async () => {
+  if (document.hidden || !D) return;
+  if (E.error && unsent()) return void sendEdit();
+  if (!E.at || unsent()) return;
+  const r = await ask('edit')
+    .then(x => x.json())
+    .catch(() => null);
+  if (!r || (r.at && r.at >= E.at)) return;
+  const x = await load('main', at || 1).catch(() => null);
+  if (!x) return;
+  take(x);
+  draw(true);
+}, 6000);
+const preview = () => {
+  const p = profile(),
+    m = mine(),
+    bg = p.backgroundGame && G[p.backgroundGame];
+  return `<div class="mbg">${sceneOf(p, m.back ? `<img src="${esc(m.back)}" alt="">` : bg ? pic([...bg.art.hero, ...bg.art.head]) : '')}</div>${myFace(60)}<span class="gr">${styledName(p, 'b')}<small id="mst" role="status">${esc(editNote())}</small></span>`;
+};
+// iPhone photos are far bigger than needed, so they are made smaller here first.
+async function photo(input) {
+  const k = input.dataset.photo,
+    max = k === 'avatarFile' ? 512 : 1600,
+    file = input.files[0];
+  if (!file) return;
+  const i = await createImageBitmap(file).catch(() => {
+    throw new Error('That picture couldn’t be opened. Try another one.');
+  });
+  const by_ = Math.min(1, max / Math.max(i.width, i.height)),
+    c = Object.assign(document.createElement('canvas'), { width: Math.round(i.width * by_), height: Math.round(i.height * by_) });
+  c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+  let q = 0.86,
+    d = c.toDataURL('image/jpeg', q);
+  while (d.length > 420000 && q > 0.3) d = c.toDataURL('image/jpeg', (q -= 0.12));
+  const game = k === 'backgroundFile' ? { backgroundGame: null } : {};
+  change(game, { [k]: d });
+}
+
 const pages = {
+  edit() {
+    if (!D.edit)
+      return [
+        'Edit profile',
+        '<h1 class="mh">Edit profile</h1><p class="mnone">Gaming Center on your PC is an older version. Update it there, then open it once with your phone connected.</p>',
+      ];
+    const p = profile(),
+      y = by(D.sum.badges, 'service');
+    const body = editBody(part, {
+      p,
+      level: D.sum.level,
+      owner: D.owner,
+      upload: !first_app,
+      games: games().sort((a, b) => a.name.localeCompare(b.name)),
+      avatar: (q, s, o = {}) =>
+        avatarOf(q, mine().face ? `<img src="${esc(mine().face)}" alt="">` : art.avatarSvg(q.avatar), s, o.frame ?? q.frame),
+      tag: q => `<span class="creator cs-${esc(q.creatorStyle)}">${art.logo(15, 'ct')}<b>${esc(q.creatorText || 'CREATOR')}</b></span>`,
+      service: y
+        ? `<div class="lockd">${badgeMark(y, 58)}<span><b>${plural(y.years, 'year')}</b><small>${ic('lock')}Counts up with your Steam account. This can’t be edited.</small></span></div>`
+        : '<p class="mut">Your badge appears once your Steam account is a year old.</p>',
+    });
+    return [
+      'Edit profile',
+      `<div class="mprev ${lookClass(p)}" id="mprev">${preview()}</div><div class="mparts" role="tablist">${PARTS.map(([v, t]) => `<button role="tab" data-act="part" data-v="${v}" aria-selected="${part === v}">${t}</button>`).join('')}</div><div class="mbox ebody">${body}</div>`,
+    ];
+  },
   game(k) {
     const g = G[k];
     if (!g) return ['', '<p class="mnone">That game isn’t in your library any more.</p>'];
@@ -561,16 +718,31 @@ const pages = {
           totals: s.totals,
           stats: v.c.stats,
           owner: v.c.creator,
-          face: v.c.picture ? f?.img?.replace(/(_medium|_full)?\.jpg$/, '_full.jpg') : null,
+          face: v.c.picture ? bigPic(f) : null,
           state: F.live && f?.state,
           playing: f?.state === 'game' && (f.game || 'a game'),
         }) + `${steam}<p class="msync">Their profile changed ${ago(v.c.at / 1000).toLowerCase()}</p>`,
       ];
     }
     const own = f?.game && games().find(g => g.name.toLowerCase() === f.game.toLowerCase());
+    const both = own ? box('You have this game too', line(own, hrs(own.minutes))) : '',
+      looking = !v || v.busy;
+    // Not on Gaming Center: the look everybody starts with, and only what Steam shows about them.
+    if (f && (v?.none || (looking && !HERE[id])))
+      return [
+        name,
+        person({
+          p: { ...DEF, name, showcases: [] },
+          G: {},
+          picture: friendPicBig(f),
+          state: F.live && f.state,
+          playing: f.state === 'game' && (f.game || 'a game'),
+          links: `${both}${box('', `<p class="mut">${looking ? 'Looking for their Gaming Center profile' : `${esc(name)} isn’t sharing a Gaming Center profile yet, so this is the default one.`}</p>`)}`,
+        }) + steam,
+      ];
     return [
       name,
-      `<div class="mper"><header class="plain">${f ? face(f) : ''}<h1>${esc(name)}</h1>${f && F.live ? `<small class="mst">${dot(f.state)}${f.state === 'game' ? `Playing ${esc(f.game || 'a game')}` : NOW[f.state]}</small>` : ''}</header>${own ? box('You have this game too', line(own, hrs(own.minutes))) : ''}${box('', `<p class="mut">${!v || v.busy ? 'Looking for their Gaming Center profile' : v.error ? esc(v.error) : `${esc(name)} isn’t on Gaming Center yet, or isn’t sharing a profile.`}</p>`)}</div>${steam}`,
+      `<div class="mper"><header class="plain">${f ? face(f) : ''}<h1>${esc(name)}</h1>${f && F.live ? `<small class="mst">${dot(f.state)}${f.state === 'game' ? `Playing ${esc(f.game || 'a game')}` : NOW[f.state]}</small>` : ''}</header>${both}${box('', `<p class="mut">${looking ? 'Looking for their Gaming Center profile' : v.error ? esc(v.error) : `${esc(name)} isn’t on Gaming Center yet, or isn’t sharing a profile.`}</p>`)}</div>${steam}`,
     ];
   },
   stats() {
@@ -616,8 +788,19 @@ const pages = {
   ],
   settings: () => [
     'This phone',
-    `<h1 class="mh">This phone</h1>${box('Connection', `<p class="mut">Connected to your PC’s Gaming Center ${esc(D.app)}. New playtime, achievements and cards arrive while the PC app is open. Friends come straight from Steam, so they work even when your PC is off.</p><p class="mut">Last change from your PC: ${when(at)}.</p>`)}
-    ${box('Privacy', '<p class="mut">Only your own connected phones can open this copy of your library. It can look, but not change anything on your PC.</p>')}
+    `<h1 class="mh">This phone</h1>${box(
+      'Appearance',
+      first_app
+        ? '<p class="mut">Light mode needs the newer Gaming Center app. Install the new Gaming Center.ipa over this one.</p>'
+        : `<div class="modes" role="group" aria-label="Appearance">${[
+            ['auto', 'Automatic'],
+            ['light', 'Light'],
+            ['dark', 'Dark'],
+          ]
+            .map(([v, t]) => `<button data-act="mode" data-v="${v}" aria-pressed="${mode() === v}"><i class="m-${v}"></i>${t}</button>`)
+            .join('')}</div><p class="mut">Automatic follows this iPhone, sunset schedule included. Your PC has its own setting.</p>`,
+    )}${box('Connection', `<p class="mut">Connected to your PC’s Gaming Center ${esc(D.app)}. New playtime, achievements and cards arrive while the PC app is open. Friends come straight from Steam, so they work even when your PC is off.</p><p class="mut">Last change from your PC: ${when(at)}.</p>`)}
+    ${box('Privacy', '<p class="mut">Only your own connected phones can open this copy of your library. They can change your profile, and nothing else on your PC. A change waits online until your PC has saved it.</p>')}
     <button class="btn mout" data-act="leave">Disconnect this phone</button><p class="msync">Not affiliated with Valve, Epic Games or Apple.</p>`,
   ],
 };
@@ -670,10 +853,20 @@ function draw(keep) {
   } else if (typing) relist();
   const key = pick?.join('~') || '';
   if (keep || drawn.key !== key) {
-    const y = drawn.key === key ? page.scrollTop : 0;
+    const y = drawn.key === key ? page.scrollTop : 0,
+      row = page.querySelector('.mparts')?.scrollLeft || 0;
+    // A field being typed in, or a color or slider being dragged, has to stay as it is.
+    const busy_ = document.activeElement;
+    if (drawn.key === key && key === 'edit~' && page.contains(busy_) && busy_.matches('[data-p]:is(input, textarea)')) {
+      $('#mprev').className = 'mprev ' + lookClass(profile());
+      $('#mprev').innerHTML = preview();
+      drawn.at = to(r.tab, ...pick);
+      return mark();
+    }
     const [title, html] = pick && pages[pick[0]] ? pages[pick[0]](pick[1]) : ['', '<p class="mnone">Pick something on the left.</p>'];
     page.innerHTML = `${r.kind ? `<header class="mback"><button data-act="back" aria-label="Back">${ic('back')}</button><b>${esc(title)}</b></header>` : ''}<div class="mbody">${html}</div>`;
     page.scrollTop = y;
+    if (row) page.querySelector('.mparts')?.scrollTo(row, 0);
   }
   drawn = { tab: r.tab, key, at: pick && to(r.tab, ...pick) };
   mark();
@@ -755,6 +948,25 @@ document.addEventListener('submit', async e => {
 // ---- taps ----
 const actions = {
   refresh: () => refresh(true),
+  part(d) {
+    part = d.v;
+    draw(true);
+    const p = $('#page');
+    p.scrollTop = Math.min(p.scrollTop, $('.mparts').offsetTop - 90);
+    $('.mparts [aria-selected=true]').scrollIntoView({ inline: 'center', block: 'nearest' });
+  },
+  set: d => change(picked(d)),
+  look: d => change(looked(d.v)),
+  lookany: () => change(lookAny()),
+  mv(d) {
+    const o = moved(profile().showcases, d.v, +d.d);
+    if (o) change(o);
+  },
+  mode(d) {
+    localStorage.setItem('gc-mode', d.v);
+    shade();
+    draw(true);
+  },
   back() {
     // Straight to the list when this page was opened from outside.
     if (history.state?.in) history.back();
@@ -806,11 +1018,28 @@ document.addEventListener('input', e => {
     const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     e.target.value = v.length > 4 ? `${v.slice(0, 4)} ${v.slice(4, 8)}` : v;
     return;
+  } else if (e.target.dataset.p && !['checkbox', 'file'].includes(e.target.type) && e.target.tagName !== 'SELECT') {
+    const t = e.target,
+      d = t.dataset;
+    if (t.type === 'range') $('output', t.parentElement).textContent = t.value + d.u;
+    return change(
+      t.type === 'color'
+        ? { accent: 'custom', accentA: $('[data-p=accentA]').value, accentB: $('[data-p=accentB]').value }
+        : { [d.p]: t.type === 'range' ? +t.value : t.value },
+    );
   } else return;
   relist();
   mark();
 });
 document.addEventListener('change', e => {
+  const t = e.target,
+    d = t.dataset;
+  if (d.photo) return void photo(t).catch(x => say(x.message));
+  if (d.show) return change(shown(profile().showcases, d.show, t.checked));
+  if (d.p && t.tagName === 'SELECT') {
+    t.blur();
+    return change({ [d.p]: t.value || null, ...(d.p === 'backgroundGame' ? { backgroundFile: null } : {}) });
+  }
   if (e.target.dataset.sel) {
     document.activeElement?.blur();
     U[e.target.dataset.sel] = e.target.value;
@@ -818,12 +1047,22 @@ document.addEventListener('change', e => {
   }
 });
 addEventListener('popstate', () => draw());
+day.addEventListener('change', () => {
+  shade();
+  draw(true);
+});
 wide.addEventListener('change', () => draw(true)); // folding or opening the phone
 document.addEventListener('visibilitychange', () => !document.hidden && D && refresh());
 setInterval(() => !document.hidden && D && refresh(), 60000);
 
 // ---- start ----
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+try {
+  E = { ...BLANK, ...JSON.parse(localStorage.getItem('gc-edit')) };
+} catch {
+  /* start without */
+}
+shade();
 (async () => {
   const saved = await caches
     .open(DATA)

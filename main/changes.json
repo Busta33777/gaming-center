@@ -1,5 +1,47 @@
 [
   {
+    "version": "1.9.0",
+    "date": "2026-12-26",
+    "changes": [
+      "Gaming Center accounts. Everyone creates one with a username and password, then links their Steam and Epic Games accounts",
+      "The same level, cards, gems, badges and profile on all your PCs. Sign in with the same username and everything is there",
+      "Your progress from before this update goes into your new account",
+      "Play on two PCs, or without internet, and nothing is lost: both are added together the next time they are online",
+      "A recovery code for when you forget your password. Your linked Steam account can get you back in too",
+      "A new Account section in Settings, to sync, change your password, sign out or delete your account",
+      "Visiting friends and connecting your phone no longer need a separate sign-in on every PC"
+    ]
+  },
+  {
+    "version": "1.8.0",
+    "date": "2026-12-25",
+    "changes": [
+      "Light and dark mode. Automatic follows Windows on your PC and iOS on your iPhone, or pick one yourself in Settings, under Appearance",
+      "Edit your profile from the iPhone app: name, avatar, background, colors, style and showcases. Your PC saves the changes while Gaming Center is open",
+      "Ready-made looks that change your colors, background and style with one click",
+      "More to pick from: avatars, backgrounds, accent colors, fonts, frames, avatar shapes, name effects and titles",
+      "New profile choices: moving effects such as snow and fireflies, panel styles, avatar and name sizes, showcase columns and two more layouts"
+    ]
+  },
+  {
+    "version": "1.7.1",
+    "date": "2026-12-25",
+    "changes": [
+      "Friends who don't have Gaming Center now have a default profile with their Steam name, picture and status, instead of a page saying they aren't here yet",
+      "Friends without a Steam picture get one of the Gaming Center characters, always the same one",
+      "The Message button on a friend's profile now opens Steam Chat inside the app too"
+    ]
+  },
+  {
+    "version": "1.7.0",
+    "date": "2026-12-25",
+    "changes": [
+      "Message your Steam friends without leaving Gaming Center. The message button on the Friends page now opens Steam Chat inside the app, already on that friend",
+      "Sign in to the chat once on Steam's own page, with your password or by scanning the QR code with the Steam app on your phone. Gaming Center never sees your password or your messages",
+      "A Steam Chat button on the Friends page, and Open in Steam for when you want the official window"
+    ]
+  },
+  {
     "version": "1.6.0",
     "date": "2026-12-25",
     "changes": [

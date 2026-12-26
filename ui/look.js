@@ -85,6 +85,11 @@ export const DEF = {
   creatorStyle: 'forge',
   favGrid: [],
   cardPicks: [],
+  effect: 'none',
+  avatarSize: 'normal',
+  nameSize: 'normal',
+  columns: 'two',
+  panel: 'soft',
 };
 
 // ---- colors ----
@@ -107,11 +112,27 @@ export const mix = (a, b, t) => {
     y = rgb(b);
   return toHex(x.map((v, i) => v + (y[i] - v) * t));
 };
-export function colors(p) {
-  const c = p.accent === 'custom' ? { a: p.accentA || '#3b8cff', b: p.accentB || '#2fd4f0' } : by(art.accents, p.accent) || art.accents[0];
-  const b = by(art.bases, p.base) || art.bases[0];
-  let t = c.a;
-  for (let i = 0; i < 20 && contrast(t, b.s2) < 4.6; i++) t = mix(t, '#ffffff', 0.1);
+// Light or dark belongs to the device, never to a profile: everybody's page is shown the way this screen is set.
+export function setLight(on) {
+  const c = document.documentElement.classList;
+  c.toggle('light', on);
+  c.toggle('dark', !on);
+}
+export const isLight = () => document.documentElement.classList.contains('light');
+export function colors(p, light = isLight()) {
+  const c =
+    p.accent === 'custom' ? { a: p.accentA || '#3b8cff', b: p.accentB || '#2fd4f0' } : { ...(by(art.accents, p.accent) || art.accents[0]) };
+  const b = by(art.bases, p.base) || art.bases[0],
+    [bg, s1, s2] = light ? b.light : [b.bg, b.s1, b.s2];
+  const text = (to, ...on) => {
+    let t = c.a;
+    for (let i = 0; i < 20 && on.some(x => contrast(t, x) < 4.6); i++) t = mix(t, to, 0.1);
+    return t;
+  };
+  const onArt = text('#ffffff', b.s2);
+  // White and other very pale accents would disappear on a light page.
+  if (light) for (const k of ['a', 'b']) for (let i = 0; i < 12 && contrast(c[k], s1) < 1.7; i++) c[k] = mix(c[k], '#1a2436', 0.08);
+  const t = light ? text('#0a0d14', s2, bg) : onArt;
   const mid = mix(c.a, c.b, 0.5);
   const ink = contrast('#ffffff', mid) >= 3.4 && contrast('#ffffff', c.b) > 2 ? '#ffffff' : '#0a0d14';
   return {
@@ -119,32 +140,37 @@ export function colors(p) {
     '--b': c.b,
     '--at': t,
     '--ink': ink,
-    '--bg': b.bg,
-    '--s1': b.s1,
-    '--s2': b.s2,
+    '--bg': bg,
+    '--s1': s1,
+    '--s2': s2,
+    '--dat': onArt,
+    '--dbg': b.bg,
+    '--ds1': b.s1,
+    '--ds2': b.s2,
     '--r': p.radius + 'px',
     '--font': (by(art.fonts, p.font) || art.fonts[0]).css,
-    '--glass': p.glass + '%',
+    // Dark letters need more of the light panel behind them.
+    '--glass': (light ? 60 + p.glass * 0.4 : p.glass) + '%',
   };
 }
 
 // picture: HTML of an image to use in place of the drawn background
+const layers = (id, plain) =>
+  (art.fx[id] || [])
+    .map(([img, sz, pos, rep, an]) => {
+      const [w, h] = sz.split(' ');
+      return `<i class="fx fx-${id}" style="${esc(`background-image:${img};background-size:${sz};background-position:${pos};background-repeat:${rep};--tw:${w};--th:${h || w};${an && !plain ? 'animation:' + an : ''}`)}"></i>`;
+    })
+    .join('');
 export function sceneOf(p, picture, plain) {
   const dim = plain ? 0 : p.bgDim,
     blur = plain ? 0 : p.bgBlur;
   let inner = picture;
   if (!inner) {
     const b = by(art.backgrounds, p.background) || art.backgrounds[0];
-    inner =
-      `<div class="fill" style="${esc('background:' + b.css)}"></div>` +
-      (art.fx[b.fx] || [])
-        .map(([img, sz, pos, rep, an]) => {
-          const [w, h] = sz.split(' ');
-          return `<i class="fx fx-${b.fx}" style="${esc(`background-image:${img};background-size:${sz};background-position:${pos};background-repeat:${rep};--tw:${w};--th:${h || w};${an && !plain ? 'animation:' + an : ''}`)}"></i>`;
-        })
-        .join('');
+    inner = `<div class="fill" style="${esc('background:' + b.css)}"></div>` + layers(b.fx, plain);
   }
-  return `<div class="scene"><div class="sc-in" style="filter:blur(${+blur}px);inset:-${+blur * 2}px">${inner}</div><div class="sc-dim" style="opacity:${dim / 100}"></div></div>`;
+  return `<div class="scene"><div class="sc-in" style="filter:blur(${+blur}px);inset:-${+blur * 2}px">${inner}</div><div class="sc-dim" style="opacity:${dim / 100}"></div>${by(art.effects, p.effect) ? layers(p.effect, plain) : ''}</div>`;
 }
 
 // ---- pieces ----
@@ -215,9 +241,21 @@ export const badgeNote = b =>
         : b.next
           ? `${n0(b.value)} of ${n0(b.next)} ${b.unit}`
           : `${n0(b.value)} ${b.unit}. Maxed out.`;
+// Steam gives everybody without a picture the same grey question mark. They get one of the characters instead, always the same one.
+const NOPIC = /\/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb(_|\.)/;
+const steamPic = f => (f?.img && !NOPIC.test(f.img) ? f.img : null);
+export const bigPic = f => steamPic(f)?.replace(/(_medium|_full)?\.jpg$/, '_full.jpg') || null;
+// Only the first 30, so nobody's character changes when new ones are added.
+const standIn = f => art.avatarSvg(art.avatars[hue(f.id) % 30].id);
+// A friend's picture, small for lists or big for their page.
+export const friendPic = f => (steamPic(f) ? pic([f.img]) : standIn(f));
+export const friendPicBig = f => standIn(f) + (steamPic(f) ? pic([f.img]) + pic([bigPic(f)]) : '');
 // inner: HTML of the picture
 export const avatarOf = (p, inner, s = 48, frame = p.frame) =>
   `<span class="av f-${esc(frame)} sh-${esc(p.avatarShape)}" style="--s:${s}px"><span class="avf"></span><span class="avi">${inner}</span></span>`;
+// Avatar and name sizes, panel style and layout of a profile, as class names.
+export const lookClass = p => ['lay-' + p.layout, 'pan-' + p.panel, 'nsz-' + p.nameSize, 'cols-' + p.columns].map(esc).join(' ');
+export const faceSize = (p, s) => Math.round(s * ({ small: 0.72, large: 1.3 }[p.avatarSize] || 1) * (p.layout === 'compact' ? 0.65 : 1));
 export const styledName = (p, tag = 'span') => `<${tag} class="pn ns-${esc(p.nameStyle)}" data-t="${esc(p.name)}">${esc(p.name)}</${tag}>`;
 export const bar = (v, m) => `<div class="bar"><i style="width:${m ? Math.min(100, (v / m) * 100) : 100}%"></i></div>`;
 export function cardOf(g, slot, o = {}) {

@@ -14,7 +14,8 @@ const pack = o => zlib.gzipSync(JSON.stringify(o), { level: 9 });
 
 // ---- what the phone gets ----
 // pictures: { avatar, background } as data addresses, for people who use their own.
-function build({ save, library, sum, name, owner, version, friends, latest, pictures }) {
+// edited: the last profile change from a phone that arrived here, so the phone knows it was saved.
+function build({ save, library, sum, name, owner, version, friends, latest, pictures, edited = 0 }) {
   const src = save.profile || {},
     shown = library.filter(g => !save.meta[g.key]?.hidden),
     has = new Set(shown.map(g => g.key));
@@ -29,6 +30,8 @@ function build({ save, library, sum, name, owner, version, friends, latest, pict
   return {
     v: 1,
     app: version,
+    edit: true,
+    edited,
     owner: !!owner,
     profile,
     pictures,
@@ -106,7 +109,7 @@ async function buildAch(dir, games) {
 // ---- keeping it up to date ----
 let hooks = null,
   file = null,
-  kept = {}, // per Steam account: { on, sent, at, achSent, achAt }
+  kept = {}, // per Steam account: { on, sent, at, achSent, achAt, edited }
   now = { phones: [], code: '', until: 0, error: '' },
   timer = null,
   due = Infinity,
@@ -131,7 +134,9 @@ function touch(ms = hooks.local ? 500 : 15000) {
   clearTimeout(timer);
   timer = setTimeout(() => {
     due = Infinity;
-    sync();
+    // What is being sent right now may be older than what changed, so look again afterwards.
+    if (running) touch(1000);
+    else sync();
   }, ms);
 }
 function sync() {
@@ -183,6 +188,50 @@ async function work() {
   }
 }
 
+// ---- profile changes made on the phone ----
+// Looks once a minute, and every few seconds for a while after something arrived.
+let lively = 0,
+  looked = 0,
+  pulling = null;
+const edited = () => mine().edited || 0;
+async function pull() {
+  const id = hooks.account();
+  if (!id) return;
+  looked = Date.now();
+  if (!mine().on) return void (await join());
+  const r = await hooks.call('GET', '/phone/edits', undefined, true);
+  if (hooks.account() !== id || !mine().on || !Number.isFinite(r.at) || !r.at) return;
+  lively = Date.now() + 180000;
+  if (r.at > edited()) {
+    hooks.apply(r);
+    keep({ edited: r.at });
+    touch(0);
+  }
+  // Only what was just used is removed: something newer stays for the next look.
+  await hooks.call('DELETE', '/phone/edits?at=' + r.at);
+}
+// A phone that was connected on another of the person's PCs gets news from this one too. Asked once per person and start.
+const asked = new Set();
+async function join() {
+  const id = hooks.account();
+  if (asked.has(id)) return;
+  const { phones } = await look();
+  asked.add(id);
+  if (hooks.account() !== id || mine().on || !phones.length || now.code) return;
+  keep({ on: true, sent: '', achSent: '', at: 0, achAt: 0 });
+  hooks.changed(current());
+  touch(0);
+}
+const hurry = () => {
+  const gap = hooks.local ? 700 : Date.now() < lively ? 8000 : 60000;
+  if (pulling || Date.now() - looked < gap) return;
+  pulling = pull()
+    .catch(() => {}) // tried again at the next look
+    .finally(() => {
+      pulling = null;
+    });
+};
+
 // ---- connecting ----
 async function look() {
   if (!hooks.account()) return current();
@@ -226,7 +275,7 @@ async function disconnect() {
   return current();
 }
 
-// hooks: account(), data() what build() returned, games() the games with achievements, achDir(), call(method, where, body),
+// hooks: account(), data() what build() returned, apply(change) a profile change from the phone, games() the games with achievements, achDir(), call(method, where, body, soft),
 // changed(state), address of the phone app, local true while testing against a service on this PC
 function start(f, h) {
   file = f;
@@ -238,6 +287,7 @@ function start(f, h) {
   }
   touch(hooks.local ? 500 : 9000);
   setInterval(() => touch(0), 300000);
+  setInterval(hurry, hooks.local ? 500 : 4000);
 }
 
-module.exports = { start, touch, current, look, connect, disconnect, build, buildAch };
+module.exports = { start, touch, current, edited, look, connect, disconnect, build, buildAch };

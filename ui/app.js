@@ -17,13 +17,30 @@ import {
   badgeNote,
   avatarOf,
   styledName,
+  bigPic,
+  friendPic,
+  friendPicBig,
   bar,
   cardOf,
   colors,
   DEF,
+  setLight,
+  lookClass,
+  faceSize,
 } from './look.js';
+import * as gate from './gate.js';
+import { TABS, editBody, picked, looked, lookAny, moved, shown } from './edit.js';
 
 const $ = (s, r = document) => r.querySelector(s);
+// Follows Windows, unless Settings says light or dark: main.js passes that on, so there is one place to ask.
+const lightNow = matchMedia('(prefers-color-scheme: light)');
+setLight(lightNow.matches);
+lightNow.addEventListener('change', () => {
+  setLight(lightNow.matches);
+  if (!D) return;
+  theme();
+  if (route.p === 'profile' || route.p === 'visit') redrawProfile();
+});
 let D = null,
   S = null,
   sum = null,
@@ -45,7 +62,7 @@ const doing = g =>
 let route = { p: 'home' };
 const hist = [];
 const F = { q: '', store: 'all', inst: 'all', kind: 'game', genre: '', status: '', coll: '', played: '', hidden: false, desc: null };
-const P = () => ({ ...DEF, name: D.lib.steam.name || 'Player', ...S.profile });
+const P = () => ({ ...DEF, name: D.lib.steam.name || gate.name() || 'Player', ...S.profile });
 const set = k =>
   ({
     sound: true,
@@ -60,6 +77,7 @@ const set = k =>
     view: 'grid',
     tile: 160,
     sort: 'last',
+    mode: 'auto',
     ...S.settings,
   })[k];
 const meta = k => S.meta[k] || {};
@@ -161,6 +179,8 @@ function gotUpdate(s) {
     return;
   }
   if (!D) return;
+  gate.redraw();
+  if (!gate.signedIn()) return;
   shell();
   const e = $('#updt');
   if (e) {
@@ -177,6 +197,7 @@ const updAct = () =>
       ? '<button class="btn sm" data-act="updcheck">Check for updates</button>'
       : '';
 function shell() {
+  if (!gate.signedIn()) return;
   const p = P();
   const inst = games()
     .filter(g => g.installed)
@@ -197,7 +218,7 @@ function shell() {
       ? 'installed'
       : route.p === 'ach'
         ? 'achievements'
-        : route.p === 'visit'
+        : ['visit', 'chat'].includes(route.p)
           ? 'friends'
           : route.p;
   $('#side').innerHTML = `<button class="brand" data-act="nav" data-p="home">${art.logo(34, 'sl')}<span>Gaming<br>Center</span></button>
@@ -231,11 +252,13 @@ function shell() {
     <button class="tbtn" data-act="refresh" title="Rescan both libraries" aria-label="Rescan both libraries">${ic('refresh')}</button>`;
 }
 function draw(keep) {
+  if (!gate.signedIn()) return;
   const v = $('#view'),
     y = v.scrollTop;
+  if (route.p !== 'chat') leaveChat();
   shell();
-  v.className = route.p === 'visit' && VS[route.id]?.data ? 'p-profile' : 'p-' + route.p;
   v.innerHTML = (pages[route.p] || pages.home)();
+  v.className = v.querySelector('.visit') ? 'p-profile' : 'p-' + route.p; // a profile fills the whole page
   v.scrollTop = keep ? y : 0;
   after[route.p]?.();
 }
@@ -276,22 +299,19 @@ let SF = { list: [], at: 0, error: '', loading: false },
   ftab = 'all';
 const byName = (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
 const face = f =>
-  `<span class="fp-av s-${f.state}" style="--h:${hue(f.name)}"><span>${esc([...f.name][0] || '?').toUpperCase()}${f.img ? pic([f.img]) : ''}</span>${dot(f.state)}</span>`;
+  `<span class="fp-av s-${f.state}" style="--h:${hue(f.name)}"><span>${esc([...f.name][0] || '?').toUpperCase()}${friendPic(f)}</span>${dot(f.state)}</span>`;
 const reach = f =>
-  `<span class="fp-do"><button class="btn ico sm" data-act="sfriend" data-id="${esc(f.id)}" data-w="chat" title="Message on Steam" aria-label="Message ${esc(f.name)} on Steam">${ic('chat')}</button><button class="btn ico sm" data-act="sfriend" data-id="${esc(f.id)}" data-w="profile" title="Steam profile" aria-label="Open ${esc(f.name)}’s Steam profile">${ic('user')}</button></span>`;
+  `<span class="fp-do"><button class="btn ico sm" data-act="chat" data-id="${esc(f.id)}" title="Message" aria-label="Message ${esc(f.name)}">${ic('chat')}</button><button class="btn ico sm" data-act="sfriend" data-id="${esc(f.id)}" data-w="profile" title="Steam profile" aria-label="Open ${esc(f.name)}’s Steam profile">${ic('user')}</button></span>`;
 // Clicking somebody's name visits their Gaming Center profile. HERE: the friends who have one.
 let HERE = {},
   SH = { state: 'off', error: '', at: 0 };
 const VS = {};
 const who = (f, note) =>
-  `<button class="fp-n" data-act="visit" data-id="${esc(f.id)}" title="${HERE[f.id] ? 'Visit on Gaming Center' : 'See if they’re on Gaming Center'}"><b>${esc(f.name)}</b>${note ? `<small>${note}</small>` : ''}${HERE[f.id] ? `<em class="fgc">${art.logo(13, 'fg' + f.id)}Level ${n0(HERE[f.id].level)}</em>` : ''}</button>`;
-const SHARED = 'your name, level, badges, best cards, look and showcases, with the games, playtime and achievements in them';
+  `<button class="fp-n" data-act="visit" data-id="${esc(f.id)}" title="${HERE[f.id] ? 'Visit on Gaming Center' : 'View profile'}"><b>${esc(f.name)}</b>${note ? `<small>${note}</small>` : ''}${HERE[f.id] ? `<em class="fgc">${art.logo(13, 'fg' + f.id)}Level ${n0(HERE[f.id].level)}</em>` : ''}</button>`;
+const LINKED = 'Visiting friends works while the Steam account you linked is signed in to Steam on this PC.';
 function shareHtml() {
   const err = SH.error ? `<p class="fr-note">${esc(SH.error)}</p>` : '';
-  if (SH.state === 'signin')
-    return `${err}<section class="panel fshare"><div class="gr"><h2>Visit your friends’ profiles</h2><p class="mut">Sign in once on Steam’s own page to prove it’s you. ${S.settings.share === false ? 'Sharing is off, so nobody can visit you.' : `After that your profile is shared too: ${SHARED}. Anyone signed in to Gaming Center can see it, and you can stop any time.`}</p></div><button class="btn pri" data-act="shsignin">Sign in through Steam</button></section>`;
-  if (SH.state === 'waiting')
-    return '<section class="panel fshare"><div class="gr"><h2>Finish in your browser</h2><p class="mut">Steam’s sign-in page is open there. This changes by itself when you’re done.</p></div><button class="btn" data-act="shcancel">Cancel</button></section>';
+  if (SH.state === 'none') return `<p class="mut fsh">${LINKED}</p>`;
   if (SH.state === 'on')
     return `<p class="mut fsh">People on Gaming Center can visit your profile. <button class="lnk" data-act="visit" data-id="${esc(D.lib.steam.account)}">See what they see</button> <button class="lnk" data-act="shoff">Stop sharing</button></p>`;
   if (SH.state === 'paused')
@@ -301,21 +321,71 @@ function shareHtml() {
 function gotShare(s) {
   const was = SH.state;
   SH = s;
-  if (was === 'wait' && s.state === 'signin') setTimeout(askShare, 2000);
   const e = $('#fsh');
   if (e) e.innerHTML = shareHtml();
   const q = $('#shset');
   if (q) q.innerHTML = shareSet();
   if (was !== s.state && ['on', 'paused'].includes(s.state)) {
     loadHere(true);
-    if (was === 'waiting') {
-      if (!$('#overlay').hidden) closeModal();
-      toast('You’re signed in. You can visit your friends now.');
-    }
     if (route.p === 'visit') loadVisit(route.id, true);
   } else if (was !== s.state && route.p === 'visit') draw(true);
   if ($('#phset')) $('#phset').innerHTML = phoneSet();
 }
+// ---- Steam Chat ----
+// Steam's own chat page sits on top of #chatbox. It covers anything drawn there, so it steps aside while a menu or dialog is open.
+let SCH = { state: 'off', host: '' },
+  chatOn = false,
+  chatTo = null;
+const chatSize = new ResizeObserver(() => placeChat());
+const covered = () => !$('#overlay').hidden || !$('#palette').hidden || !!$('.menu');
+function placeChat() {
+  const e = $('#chatbox');
+  if (route.p !== 'chat' || !e) return;
+  if (covered()) return gc.call('chatHide').catch(() => {});
+  const { x, y, width, height } = e.getBoundingClientRect();
+  const id = chatTo;
+  chatTo = null;
+  chatOn = true;
+  gc.call('chatPlace', { x, y, width, height }, id).then(gotChat).catch(fail);
+}
+function leaveChat() {
+  chatSize.disconnect();
+  if (!chatOn) return;
+  chatOn = false;
+  gc.call('chatHide', true).catch(() => {});
+}
+new MutationObserver(() => {
+  if (route.p === 'chat' && D) placeChat();
+}).observe(document.body, { childList: true, subtree: false });
+for (const q of ['#overlay', '#palette'])
+  new MutationObserver(() => {
+    if (route.p === 'chat' && D) placeChat();
+  }).observe($(q), { attributes: true, attributeFilter: ['hidden'] });
+const chatTop = () =>
+  `${SCH.host ? `<span class="chost" title="The page shown below">${ic('lock')}${esc(SCH.host)}</span>` : ''}${
+    SCH.state === 'on' ? '<button class="btn" data-act="chatout">Sign out</button>' : ''
+  }<button class="btn" data-act="chatreload">${ic('refresh')}Reload</button>${
+    route.id ? `<button class="btn" data-act="sfriend" data-id="${esc(route.id)}" data-w="chat">Open in Steam</button>` : ''
+  }`;
+const chatNote = () =>
+  SCH.state === 'signin'
+    ? '<p class="fr-note calm">Sign in once on Steam’s own page below. Gaming Center never sees your password. The quickest way is to scan the QR code with the Steam app on your phone.</p>'
+    : '';
+const chatWait = () =>
+  SCH.state === 'error'
+    ? '<b>Couldn’t reach Steam Chat</b><p class="mut">Check your internet connection and try again.</p><button class="btn pri" data-act="chatreload">Try again</button>'
+    : '<p class="mut">Opening Steam Chat</p>';
+function gotChat(s) {
+  SCH = s;
+  if (route.p !== 'chat' || !$('#chatbox')) return;
+  for (const [q, h] of [
+    ['#chtop', chatTop()],
+    ['#chnote', chatNote()],
+    ['#chatbox', chatWait()],
+  ])
+    if ($(q).innerHTML !== h) $(q).innerHTML = h;
+}
+
 let hereAt = 0;
 async function loadHere(force) {
   if (!SF.list.length || !['on', 'paused', 'error'].includes(SH.state) || (!force && Date.now() - hereAt < 240000)) return;
@@ -367,29 +437,38 @@ const hasShow = p => ({
   note: p.note,
   crafted: Object.keys(S.badges).length,
 });
+const nowTag = f =>
+  `<span class="mest s-${f.state}">${dot(f.state)}<span>${f.state === 'game' ? `Playing ${esc(f.game || 'a game')}` : NOW[f.state]}</span></span>`;
+const reachBtns = id =>
+  `<button class="btn sm" data-act="chat" data-id="${esc(id)}">${ic('chat')}Message</button><button class="btn sm" data-act="sfriend" data-id="${esc(id)}" data-w="profile">${ic('user')}Steam profile</button>`;
+const lookOf = p =>
+  esc(
+    Object.entries({ ...colors(p), '--grad': 'linear-gradient(120deg, var(--a), var(--b))', '--rs': 'calc(var(--r) * 0.65)' })
+      .map(([k, x]) => `${k}:${x}`)
+      .join(';'),
+  );
+// A Steam friend who isn't on Gaming Center: the look everybody starts with, and only what Steam shows about them.
+function guestHtml(f) {
+  const p = { ...DEF, name: f.name },
+    t = by(art.titles, p.title);
+  return `<div class="prof visit guest ${lookClass(p)}" style="${lookOf(p)}"><div class="pmain"><div class="pbg">${scene(p)}</div><div class="pin">
+      <header class="phead glass">${avatarOf(p, friendPicBig(f), 148)}<div class="pi"><div class="pl">${styledName(p, 'h1')}</div>${nowTag(f)}<span class="ttl">${esc(t.name)}</span></div></header>
+      <div class="vbar glass"><span>${esc(f.name)} isn’t sharing a Gaming Center profile yet, so this is the default one.</span><span class="acts">${reachBtns(f.id)}<button class="btn sm" data-act="invite">Copy the download link</button></span></div></div></div></div>`;
+}
 function visitHtml(id, v) {
   const f = SF.list.find(x => x.id === id),
     mine = id === D.lib.steam.account,
-    face = v.picture ? (mine ? null : f?.img?.replace(/(_medium|_full)?\.jpg$/, '_full.jpg')) : null,
+    face = v.picture ? (mine ? null : bigPic(f)) : null,
     file = v.picture && mine ? P().avatarFile : null;
   return as(v, id, () => {
     const p = { ...P(), name: v.state.profile.name, face, avatarFile: file },
       t = by(art.titles, p.title),
       has = hasShow(p);
-    const vars = {
-      ...colors(p),
-      '--grad': 'linear-gradient(120deg, var(--a), var(--b))',
-      '--rs': 'calc(var(--r) * 0.65)',
-    };
     const about = [p.mood].filter(Boolean).map(esc).join('');
-    return `<div class="prof visit lay-${esc(p.layout)}" style="${esc(
-      Object.entries(vars)
-        .map(([k, x]) => `${k}:${x}`)
-        .join(';'),
-    )}"><div class="pmain"><div class="pbg">${scene(p)}</div><div class="pin">
-      <header class="phead glass">${avatar(p, p.layout === 'compact' ? 96 : 148)}<div class="pi"><div class="pl">${styledName(p, 'h1')}${creator(p)}</div>${f ? `<span class="mest s-${f.state}">${dot(f.state)}<span>${f.state === 'game' ? `Playing ${esc(f.game || 'a game')}` : NOW[f.state]}</span></span>` : ''}${t && t.id !== 'none' ? `<span class="ttl">${esc(t.name)}</span>` : ''}${p.tagline ? `<p class="tag">${esc(p.tagline)}</p>` : ''}${about ? `<p class="mut">${about}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}</div>
+    return `<div class="prof visit ${lookClass(p)}" style="${lookOf(p)}"><div class="pmain"><div class="pbg">${scene(p)}</div><div class="pin">
+      <header class="phead glass">${avatar(p, faceSize(p, 148))}<div class="pi"><div class="pl">${styledName(p, 'h1')}${creator(p)}</div>${f ? nowTag(f) : ''}${t && t.id !== 'none' ? `<span class="ttl">${esc(t.name)}</span>` : ''}${p.tagline ? `<p class="tag">${esc(p.tagline)}</p>` : ''}${about ? `<p class="mut">${about}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}</div>
         <div class="plv">${levelMark(sum.level, 84)}<div><b>Level ${n0(sum.level)}</b><small>${sum.max ? 'Max level' : `${n0(sum.into)} of ${n0(sum.need)} XP`}</small>${bar(sum.into, sum.need)}</div>${years() ? `<div class="psv">${serviceBadge(92)}</div>` : ''}</div></header>
-      <div class="vbar glass"><span>${mine ? 'This is what other people see.' : `You’re visiting ${esc(p.name)}.`} <small>Updated ${ago(v.at / 1000).toLowerCase()}</small></span>${mine ? '<button class="btn sm" data-act="nav" data-p="profile">Back to my profile</button>' : `<span class="acts"><button class="btn sm" data-act="sfriend" data-id="${esc(id)}" data-w="chat">${ic('chat')}Message</button><button class="btn sm" data-act="sfriend" data-id="${esc(id)}" data-w="profile">${ic('user')}Steam profile</button></span>`}</div>
+      <div class="vbar glass"><span>${mine ? 'This is what other people see.' : `You’re visiting ${esc(p.name)}.`} <small>Updated ${ago(v.at / 1000).toLowerCase()}</small></span>${mine ? '<button class="btn sm" data-act="nav" data-p="profile">Back to my profile</button>' : `<span class="acts">${reachBtns(id)}</span>`}</div>
       <div class="shows">${p.showcases
         .filter(s => !(s in has) || has[s])
         .map(s => show[s]?.(p))
@@ -730,8 +809,7 @@ const pages = {
       n = esc(f?.name || 'This person');
     if (v?.data) return visitHtml(route.id, v.data);
     const steam = `<div class="acts mid"><button class="btn" data-act="nav" data-p="friends">Back to friends</button>${f ? `<button class="btn" data-act="sfriend" data-id="${esc(f.id)}" data-w="profile">Open Steam profile</button>` : ''}</div>`;
-    if (SH.state === 'signin' || SH.state === 'waiting')
-      return `<div class="vsign"><h1>${n}</h1><div id="fsh">${shareHtml()}</div>${steam}</div>`;
+    if (SH.state === 'none') return empty(n, LINKED, steam);
     if (SH.state === 'off')
       return empty('Visiting isn’t ready yet', 'This copy of Gaming Center isn’t connected to the profile service.', steam);
     if (v?.error)
@@ -741,11 +819,12 @@ const pages = {
         `<div class="acts mid"><button class="btn pri" data-act="visit" data-id="${esc(route.id)}">Try again</button></div>`,
       );
     if (!v?.got) return empty(n, 'Getting their profile', '');
+    if (f && route.id !== D.lib.steam.account) return guestHtml(f);
     return route.id === D.lib.steam.account
       ? empty('Your profile isn’t online yet', 'It’s sent within a minute of turning sharing on.', steam)
       : empty(
           `${n} isn’t here yet`,
-          'They need Gaming Center 1.4 or newer, signed in through Steam, with sharing on.',
+          'They need a Gaming Center account with Steam linked, and sharing turned on.',
           `<div class="acts mid"><button class="btn pri" data-act="invite">Copy the download link</button></div>${steam}`,
         );
   },
@@ -757,9 +836,12 @@ const pages = {
     if (!g) return empty('Game not found', 'It may have been removed from your library.', '');
     return `<div class="fhead"><h1>${esc(g.name)}</h1><div class="acts"><label class="inp">${ic('search')}<input id="agq" value="${esc(agq)}" placeholder="Find an achievement" aria-label="Find an achievement"></label><button class="btn" data-act="game" data-k="${esc(g.key)}">Game page</button><button class="btn" data-act="achload" data-k="${esc(g.key)}">${ic('refresh')}Refresh</button></div></div><div id="agt">${achTopHtml()}</div><div id="agl">${achListHtml()}</div>`;
   },
+  chat() {
+    return `<div class="fhead"><h1>Steam Chat</h1><div class="acts" id="chtop">${chatTop()}</div></div><div id="chnote">${chatNote()}</div><div id="chatbox">${chatWait()}</div>`;
+  },
   friends() {
     const p = P();
-    return `<div class="fhead"><h1>Friends</h1><div class="acts"><label class="inp">${ic('search')}<input id="fq" value="${esc(fq)}" placeholder="Find a friend or game" aria-label="Find a friend or game"></label><button class="btn" data-act="sfload">${ic('refresh')}Refresh</button></div></div>
+    return `<div class="fhead"><h1>Friends</h1><div class="acts"><label class="inp">${ic('search')}<input id="fq" value="${esc(fq)}" placeholder="Find a friend or game" aria-label="Find a friend or game"></label><button class="btn" data-act="chat">${ic('chat')}Steam Chat</button><button class="btn" data-act="sfload">${ic('refresh')}Refresh</button></div></div>
       <section class="panel fme" aria-label="You">${avatar(p, 64)}<div class="fp-n"><b>${esc(p.name)}</b>${meTag()}<small id="fwhy">${esc(D.me?.why || '')}</small></div><button class="btn" data-act="nav" data-p="profile">View profile</button></section>
       <div id="fsh">${shareHtml()}</div><div id="sft">${topHtml()}</div><div id="sfl">${steamHtml()}</div>`;
   },
@@ -924,8 +1006,8 @@ const pages = {
   profile() {
     const p = P();
     const t = by(art.titles, p.title);
-    return `<div class="prof lay-${esc(p.layout)} ${editing ? 'ed' : ''}"><div class="pmain">${p.everywhere ? '' : `<div class="pbg">${scene(p)}</div>`}<div class="pin">
-      <header class="phead glass">${avatar(p, p.layout === 'compact' ? 96 : 148)}<div class="pi"><div class="pl">${styledName(p, 'h1')}${creator(p)}</div>${meTag()}${t && t.id !== 'none' ? `<span class="ttl">${esc(t.name)}</span>` : ''}${p.tagline ? `<p class="tag">${esc(p.tagline)}</p>` : ''}${p.mood || p.location ? `<p class="mut">${[p.mood, p.location].filter(Boolean).map(esc).join(' · ')}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}</div>
+    return `<div class="prof ${lookClass(p)} ${editing ? 'ed' : ''}"><div class="pmain">${p.everywhere ? '' : `<div class="pbg">${scene(p)}</div>`}<div class="pin">
+      <header class="phead glass">${avatar(p, faceSize(p, 148))}<div class="pi"><div class="pl">${styledName(p, 'h1')}${creator(p)}</div>${meTag()}${t && t.id !== 'none' ? `<span class="ttl">${esc(t.name)}</span>` : ''}${p.tagline ? `<p class="tag">${esc(p.tagline)}</p>` : ''}${p.mood || p.location ? `<p class="mut">${[p.mood, p.location].filter(Boolean).map(esc).join(' · ')}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}</div>
         <div class="plv">${levelMark(sum.level, 84)}<div><b>Level ${n0(sum.level)}</b><small>${sum.max ? 'Max level' : `${n0(sum.into)} of ${n0(sum.need)} XP`}</small>${bar(sum.into, sum.need)}</div>${years() ? `<div class="psv">${serviceBadge(92)}</div>` : ''}${editing ? '' : `<button class="btn" data-act="edit">${ic('brush')}Customize</button>`}</div></header>
       <div class="shows">${p.showcases
         .map(s => show[s]?.(p))
@@ -992,11 +1074,21 @@ const pages = {
       ep = D.lib.epic;
     const c = s => L.filter(g => g.store === s && g.kind === 'game').length;
     return `<div class="ph"><h1>Settings</h1></div><div class="two even"><div>
+      ${gate.section()}
       <section class="panel"><div class="rh"><h2>Libraries</h2><button class="btn" data-act="refresh">${ic('refresh')}Rescan</button></div>
         <div class="lk"><span class="st steam">Steam</span><span>${st.found ? `${n0(c('steam'))} games${st.name ? `, signed in as ${esc(st.name)}` : ''}` : 'Steam was not found on this PC'}</span></div>
         <div class="lk"><span class="st epic">Epic</span><span>${ep.linked ? `${n0(c('epic'))} games` : ep.found ? 'Open the Epic Games Launcher once and sign in, then rescan' : 'The Epic Games Launcher was not found on this PC'}</span></div>
         ${st.unnamed ? `<p class="mut">${plural(st.unnamed, 'played Steam title')} no longer ${st.unnamed === 1 ? 'has' : 'have'} a public name (usually test builds or delisted games) and ${st.unnamed === 1 ? 'is' : 'are'} left out.</p>` : ''}
         <p class="mut">Both libraries are read from files the launchers keep on this PC. Gaming Center never asks for your Steam or Epic password.</p></section>
+      <section class="panel"><h2>Appearance</h2><div class="modes" role="group" aria-label="Appearance">${[
+        ['auto', 'Automatic'],
+        ['light', 'Light'],
+        ['dark', 'Dark'],
+      ]
+        .map(([v, t]) => `<button data-act="mode" data-v="${v}" aria-pressed="${set('mode') === v}"><i class="m-${v}"></i>${t}</button>`)
+        .join(
+          '',
+        )}</div><p class="mut">Automatic follows this PC: Windows Settings, Personalization, Colors. Your phone has its own setting.</p></section>
       <section class="panel"><h2>Behavior</h2>${tg('motion', 'Animations', 'Moving backgrounds and card effects')}${tg('sound', 'Sounds', 'Opening, pack and level-up sounds')}${tg('tray', 'Keep running in the tray', 'Closing the window hides it instead')}${tg('startup', 'Start with Windows', 'Opens when you sign in')}${tg('freeGames', 'Show free Epic games', 'Checks Epic’s public giveaway list')}</section></div><div>
       ${SH.state === 'off' ? '' : `<section class="panel"><h2>Sharing</h2><div id="shset">${shareSet()}</div>${tg('share', 'Let people visit my profile', 'Anyone signed in to Gaming Center can see it. Turning this off deletes the online copy')}${tg('shareGames', 'Include my games', 'Playtime, achievements and cards from your games. Always left out if your Steam game details are private')}<p class="mut">Never shared: notes, ratings, hidden games, your location and pictures from your PC.</p></section>`}
       ${SH.state === 'off' ? '' : `<section class="panel"><h2>iPhone app</h2><div id="phset">${phoneSet()}</div></section>`}
@@ -1027,13 +1119,11 @@ function chart(t, d, rows) {
 }
 
 const shareSet = () =>
-  `${SH.error ? `<p class="fr-note">${esc(SH.error)}</p>` : ''}<p class="mut">${{ signin: 'Sign in through Steam to share your profile and visit friends.', waiting: 'Finish signing in in your browser.', on: `Your profile is online.${SH.at ? ` Last sent ${ago(SH.at / 1000).toLowerCase()}.` : ''}`, paused: 'Your profile isn’t online.', none: 'Sign in to Steam on this PC to use this.', wait: 'Checking.', error: 'It will try again by itself.' }[SH.state]}</p>${SH.state === 'signin' ? '<div class="acts"><button class="btn pri" data-act="shsignin">Sign in through Steam</button></div>' : ''}`;
+  `${SH.error ? `<p class="fr-note">${esc(SH.error)}</p>` : ''}<p class="mut">${{ on: `Your profile is online.${SH.at ? ` Last sent ${ago(SH.at / 1000).toLowerCase()}.` : ''}`, paused: 'Your profile isn’t online.', none: LINKED, wait: 'Checking.', error: 'It will try again by itself.' }[SH.state]}</p>`;
 // ---- the phone app ----
 let PH = { on: false, phones: [], code: '', until: 0, error: '', at: 0, address: '' };
 function phoneSet() {
-  if (['signin', 'waiting'].includes(SH.state))
-    return `<p class="mut">See your games, playtime, achievements and friends on your iPhone. Sign in through Steam first, so your phone gets your account and nobody else’s.</p><div class="acts"><button class="btn pri" data-act="shsignin" ${SH.state === 'waiting' ? 'disabled' : ''}>${SH.state === 'waiting' ? 'Finish signing in in your browser' : 'Sign in through Steam'}</button></div>`;
-  if (SH.state === 'none') return '<p class="mut">Sign in to Steam on this PC to use this.</p>';
+  if (SH.state === 'none') return '<p class="mut">This works while the Steam account you linked is signed in to Steam on this PC.</p>';
   const err = PH.error ? `<p class="fr-note">${esc(PH.error)}</p>` : '';
   if (PH.code)
     return `${err}<div class="phn"><img src="img/phone-qr.png" alt="Code to scan with your iPhone’s camera" width="148" height="148"><ol><li>Scan this with your iPhone’s camera, or open <b class="sel-t">${esc(PH.address.replace('https://', ''))}</b> in Safari.</li><li>In Safari, tap Share, then <b>Add to Home Screen</b>.</li><li>Open Gaming Center from your Home Screen and type this code:</li></ol></div><p class="phc" aria-label="Code ${esc(PH.code.split('').join(' '))}">${esc(PH.code.slice(0, 4))}<i></i>${esc(PH.code.slice(4))}</p><p class="mut">The code works once, until ${new Date(PH.until).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Only type it into your own phone.</p>`;
@@ -1046,16 +1136,6 @@ function gotPhone(s) {
   PH = s;
   const e = $('#phset');
   if (e) e.innerHTML = phoneSet();
-}
-
-// Shown once, the first time this version opens.
-function askShare() {
-  if (SH.state !== 'signin' || S.settings.shareAsked || S.settings.share === false || !$('#overlay').hidden || !$('#intro').hidden) return;
-  setting({ shareAsked: true });
-  modal(
-    `<div class="askshare"><h2>Visit your friends</h2><p class="mut">You can now click a friend’s name to see their Gaming Center profile, and they can see yours.</p><p class="mut">Sign in once on Steam’s own page to prove it’s you. Then your profile goes online: ${SHARED}. Anyone signed in to Gaming Center can see it. You can turn it off in Settings.</p><div class="acts mid"><button class="btn pri" data-act="shsignin">Sign in through Steam</button><button class="btn" data-act="close">Not now</button></div></div>`,
-    'small',
-  );
 }
 
 // ---- library filtering and sorting ----
@@ -1137,6 +1217,10 @@ const after = {
   achievements: loadAll,
   ach: () => loadAch(route.k),
   game: () => loadAch(route.k),
+  chat() {
+    chatSize.disconnect();
+    chatSize.observe($('#chatbox'));
+  },
   friends: () => {
     if (!SF.loading && Date.now() - SF.at > 30000) loadFriends();
   },
@@ -1278,64 +1362,20 @@ const mini = (l, f) =>
 
 // ---- profile editor ----
 function editor(p) {
-  const T = [
-    ['you', 'You'],
-    ['avatar', 'Avatar'],
-    ['bg', 'Background'],
-    ['color', 'Colors'],
-    ['style', 'Style'],
-    ['shows', 'Showcases'],
-  ];
-  const txt = (k, t, m, area) =>
-    `<label class="fld"><span>${t}</span>${area ? `<textarea data-p="${k}" maxlength="${m}">${esc(p[k])}</textarea>` : `<input data-p="${k}" maxlength="${m}" value="${esc(p[k])}">`}</label>`;
-  const rng = (k, t, a, b, u) =>
-    `<label class="fld"><span>${t} <output>${p[k]}${u}</output></span><input type="range" min="${a}" max="${b}" value="${p[k]}" data-p="${k}" data-u="${u}"></label>`;
-  const pick = (k, l, f, c = '') =>
-    `<div class="picks ${c}">${l
-      .map(x => {
-        const lock = x.lvl > sum.level;
-        return `<button data-act="set" data-p="${k}" data-v="${x.id}" aria-pressed="${p[k] === x.id}" ${lock ? 'disabled' : ''} title="${esc(x.name)}${lock ? `, unlocks at level ${n0(x.lvl)}` : ''}">${f(x)}${lock ? `<em>${ic('lock')}${n0(x.lvl)}</em>` : ''}</button>`;
-      })
-      .join('')}</div>`;
-  const gsel = (k, t, none) =>
-    `<label class="fld"><span>${t}</span><select data-p="${k}"><option value="">${none}</option>${games()
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map(g => `<option value="${esc(g.key)}" ${p[k] === g.key ? 'selected' : ''}>${esc(g.name)}</option>`)
-      .join('')}</select></label>`;
-  const body = {
-    you: () =>
-      txt('name', 'Display name', 32) +
-      txt('tagline', 'Tagline', 80) +
-      txt('mood', 'Current mood', 60) +
-      txt('location', 'Location', 40) +
-      txt('bio', 'Bio', 600, 1) +
-      `<h3>Title</h3>${pick('title', art.titles, x => esc(x.name), 'txt')}` +
-      (D.owner
-        ? `<h3>Creator tag</h3>${txt('creatorText', 'Tag text', 18)}${pick('creatorStyle', art.creatorStyles, x => creator({ ...p, creatorStyle: x.id }), 'txt')}`
-        : '') +
-      `<h3>Years of service</h3>${years() ? `<div class="lockd">${serviceBadge(58)}<span><b>${plural(years().years, 'year')}</b><small>${ic('lock')}Counts up with your Steam account. This can’t be edited.</small></span></div>` : `<p class="mut">${{ ok: 'Your badge appears once your Steam account is a year old.', hidden: 'Steam isn’t sharing your join date. In Steam, set My Profile to Public under Edit Profile, Privacy Settings, then restart Gaming Center.', none: 'Sign in to Steam on this PC to get this badge.' }[D.service] || 'Getting your join date from Steam.'}</p>`}`,
-    avatar: () =>
-      `<div class="acts"><button class="btn" data-act="upload" data-p="avatarFile">Upload a picture</button><button class="btn" data-act="steamav">Use my Steam avatar</button></div><h3>Characters</h3>${pick('avatar', art.avatars, x => art.avatarSvg(x.id), 'avs')}<h3>Shape</h3>${pick('avatarShape', art.shapes, x => avatar({ ...p, avatarShape: x.id, frame: 'none' }, 46), 'avs')}<h3>Frame</h3>${pick('frame', art.frames, x => avatar(p, 46, { frame: x.id }), 'avs')}`,
-    bg: () =>
-      `<div class="acts"><button class="btn" data-act="upload" data-p="backgroundFile">Upload a background</button></div>${gsel('backgroundGame', 'Use a game’s artwork', 'None')}<label class="tog"><span><b>Use across the whole app</b><small>Shows behind every page</small></span><input type="checkbox" role="switch" data-p="everywhere" ${p.everywhere ? 'checked' : ''}></label>${rng('bgDim', 'Dim', 0, 90, '%')}${rng('bgBlur', 'Blur', 0, 30, 'px')}<h3>Backgrounds</h3>${pick('background', art.backgrounds, x => scene({ background: x.id }, { plain: 1 }) + `<span>${esc(x.name)}</span>`, 'bgs')}`,
-    color: () =>
-      `<h3>Accent</h3>${pick('accent', art.accents, x => `<i style="background:linear-gradient(135deg,${x.a},${x.b})"></i>`, 'sw')}<h3>Mix your own</h3><div class="mix"><label>Start<input type="color" data-p="accentA" value="${esc(p.accentA || '#3b8cff')}"></label><label>End<input type="color" data-p="accentB" value="${esc(p.accentB || '#2fd4f0')}"></label></div><h3>Base theme</h3>${pick('base', art.bases, x => `<i style="background:linear-gradient(135deg,${x.bg} 0 40%,${x.s1} 40% 70%,${x.s2} 70%)"></i><span>${x.name}</span>`, 'ths')}`,
-    style: () =>
-      `<h3>Name effect</h3>${pick('nameStyle', art.nameStyles, x => `<span class="pn ns-${x.id}" data-t="${x.name}">${x.name}</span>`, 'txt')}<h3>Layout</h3>${pick('layout', art.layouts, x => x.name, 'txt')}<h3>Font</h3>${pick('font', art.fonts, x => `<span style="${esc('font-family:' + x.css)}">${x.name}</span>`, 'txt')}${rng('radius', 'Corner roundness', 0, 28, 'px')}${rng('glass', 'Panel opacity', 20, 100, '%')}`,
-    shows: () =>
-      `<p class="mut">Turn sections on or off and put them in any order.</p>${[
-        ...p.showcases.map(i => by(art.showcases, i)).filter(Boolean),
-        ...art.showcases.filter(x => !p.showcases.includes(x.id)),
-      ]
-        .map(x => {
-          const i = p.showcases.indexOf(x.id);
-          return `<div class="shr"><label><input type="checkbox" data-show="${x.id}" ${i >= 0 ? 'checked' : ''}>${x.name}</label>${i >= 0 ? `<button class="btn ico sm" data-act="mv" data-v="${x.id}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Move ${x.name} up">${ic('up')}</button><button class="btn ico sm" data-act="mv" data-v="${x.id}" data-d="1" ${i < p.showcases.length - 1 ? '' : 'disabled'} aria-label="Move ${x.name} down">${ic('down')}</button>` : ''}</div>`;
-        })
-        .join(
-          '',
-        )}${gsel('favGame', 'Favorite game', 'Most played')}${txt('noteTitle', 'Text box title', 40)}${txt('note', 'Text box', 1000, 1)}`,
-  }[editing]();
-  return `<aside class="editor"><div class="etabs" role="tablist">${T.map(([v, t]) => `<button role="tab" data-act="etab" data-v="${v}" aria-selected="${editing === v}">${t}</button>`).join('')}</div><div class="ebody">${body}</div><div class="edone"><button class="btn pri" data-act="edit">Done</button></div></aside>`;
+  const y = years();
+  const body = editBody(editing, {
+    pc: true,
+    p,
+    level: sum.level,
+    owner: D.owner,
+    games: games().sort((a, b) => a.name.localeCompare(b.name)),
+    avatar,
+    tag: creator,
+    service: y
+      ? `<div class="lockd">${serviceBadge(58)}<span><b>${plural(y.years, 'year')}</b><small>${ic('lock')}Counts up with your Steam account. This can’t be edited.</small></span></div>`
+      : `<p class="mut">${{ ok: 'Your badge appears once your Steam account is a year old.', hidden: 'Steam isn’t sharing your join date. In Steam, set My Profile to Public under Edit Profile, Privacy Settings, then restart Gaming Center.', none: 'Sign in to Steam on this PC to get this badge.' }[D.service] || 'Getting your join date from Steam.'}</p>`,
+  });
+  return `<aside class="editor"><div class="etabs" role="tablist">${TABS.map(([v, t]) => `<button role="tab" data-act="etab" data-v="${v}" aria-selected="${editing === v}">${t}</button>`).join('')}</div><div class="ebody">${body}</div><div class="edone"><button class="btn pri" data-act="edit">Done</button></div></aside>`;
 }
 let ptimer;
 const pend = {};
@@ -1584,6 +1624,7 @@ function palList(q) {
     ['Profile', 'profile', 'user'],
     ['Achievements', 'achievements', 'cup'],
     ['Friends', 'friends', 'user'],
+    ['Steam Chat', 'chat', 'chat'],
     ['Stats', 'stats', 'chart'],
     ['Settings', 'settings', 'gear'],
   ].filter(x => !q || x[0].toLowerCase().includes(q));
@@ -1832,17 +1873,34 @@ const actions = {
     document.querySelectorAll('.flip:not(.up)').forEach((e, i) => setTimeout(() => actions.flip1(e.dataset, e), i * 180));
   },
   close: closeModal,
+  ...gate.actions,
   sfload: async () => {
     await loadFriends();
     toast(SF.error ? esc(SF.error) : 'Steam friends updated.', SF.error ? 'bad' : '');
   },
   sfriend: d => gc.call('steamFriend', d.id, d.w),
+  chat(d) {
+    chatTo = d.id || null;
+    go('chat', d.id ? { id: d.id } : {});
+  },
+  chatreload: () => gc.call('chatReload'),
+  async chatout() {
+    if (
+      !(await ask(
+        'Sign out of Steam Chat?',
+        '<p class="mut">This only signs out the chat in Gaming Center. The Steam app stays signed in.</p>',
+        'Sign out',
+      ))
+    )
+      return;
+    actions.nav({ p: 'friends' }); // first, or the page would open the chat again
+    await gc.call('chatSignOut');
+    toast('Signed out of Steam Chat.');
+  },
   visit(d) {
     if (route.p === 'visit' && route.id === d.id) return loadVisit(d.id, true);
     return go('visit', { id: d.id });
   },
-  shsignin: () => gc.call('shareSignIn'),
-  shcancel: () => gc.call('shareCancel'),
   async shoff() {
     if (
       !(await ask(
@@ -1934,7 +1992,7 @@ const actions = {
     }),
   freegame: d => gc.call('freeGame', d.s),
   edit() {
-    editing = editing ? null : 'you';
+    editing = editing ? null : 'looks';
     draw();
   },
   etab(d) {
@@ -1943,13 +2001,13 @@ const actions = {
     $('.ebody').scrollTop = 0;
   },
   set(d) {
-    const o = { [d.p]: d.v };
-    if (d.p === 'avatar') o.avatarFile = null;
-    if (d.p === 'background') {
-      o.backgroundFile = null;
-      o.backgroundGame = null;
-    }
-    setProfile(o, true);
+    setProfile(picked(d), true);
+  },
+  look: d => setProfile(looked(d.v), true),
+  lookany: () => setProfile(lookAny(), true),
+  async mode(d) {
+    await setting({ mode: d.v });
+    draw(true);
   },
   async upload(d) {
     const f = await gc.call('pickImage');
@@ -1960,12 +2018,8 @@ const actions = {
     toast('Steam avatar added.');
   },
   mv(d) {
-    const l = [...P().showcases],
-      i = l.indexOf(d.v),
-      j = i + +d.d;
-    if (j < 0 || j >= l.length) return;
-    [l[i], l[j]] = [l[j], l[i]];
-    setProfile({ showcases: l }, true);
+    const o = moved(P().showcases, d.v, +d.d);
+    if (o) setProfile(o, true);
   },
   async backup() {
     if (await gc.call('backup')) toast('Backup saved.');
@@ -2063,8 +2117,7 @@ document.addEventListener('change', async e => {
       await setting({ [d.set]: t.checked });
       if (d.set === 'freeGames') free = null;
     } else if (d.show) {
-      const l = P().showcases.filter(x => x !== d.show);
-      setProfile({ showcases: t.checked ? [...l, d.show] : l }, true);
+      setProfile(shown(P().showcases, d.show, t.checked), true);
     } else if (d.p && t.type === 'checkbox') setProfile({ [d.p]: t.checked }, true);
     else if (d.p && t.tagName === 'SELECT')
       setProfile({ [d.p]: t.value || null, ...(d.p === 'backgroundGame' ? { backgroundFile: null } : {}) }, true);
@@ -2116,7 +2169,10 @@ document.addEventListener('mousemove', e => {
 
 gc.on('library', d => {
   const n = d.newPacks;
+  if (editing) d.state.profile = { ...d.state.profile, ...pend };
   take(d);
+  theme();
+  if (!gate.signedIn()) return;
   if ($('#overlay').hidden && !document.activeElement?.matches('textarea,input')) draw(true);
   else shell();
   if (n) toast(`<b>${plural(n, 'new booster pack')}</b> from your last session`);
@@ -2141,6 +2197,20 @@ gc.on('me', gotMe);
 gc.on('ach', gotAch);
 gc.on('share', gotShare);
 gc.on('phone', gotPhone);
+// Somebody changed their own profile on their phone.
+gc.on('profile', p => {
+  S.profile = { ...p, ...pend };
+  theme();
+  shell();
+  if (route.p === 'profile') redrawProfile();
+  toast('Your profile was updated from your phone.', 'good');
+});
+gc.on('chat', gotChat);
+gc.on('acct', a => {
+  if (!D) return;
+  gate.got(a);
+  if (gate.signedIn() && route.p === 'settings' && $('#acsec')) $('#acsec').outerHTML = gate.section();
+});
 gc.on('stuck', ({ k, on }) => {
   if (!on) stuck.delete(k);
   else if (isRun(k)) {
@@ -2236,12 +2306,43 @@ async function intro(again) {
 }
 
 $('#view').innerHTML = `<div class="empty">${art.logo(84, 'ld')}<p class="mut">Reading your libraries</p></div>`;
+// The first time somebody is signed in, and again after somebody else signed in.
+async function enter() {
+  take(await gc.call('init'));
+  route = { p: 'home' };
+  hist.length = 0;
+  theme();
+  draw();
+  loadFriends();
+  gc.call('phoneState').then(gotPhone, () => {});
+  if (D.acct.kept)
+    toast(
+      D.acct.kept === 'here'
+        ? 'This PC was further than your account, so its progress is used everywhere now.'
+        : 'Your progress from your account is here now. What this PC had before is kept in a backup.',
+      'good',
+      9000,
+    );
+}
 gc.call('init')
   .then(d => {
     take(d);
+    gate.start(d.acct, {
+      ready: () => enter().catch(fail),
+      update: () =>
+        UP.state === 'ready'
+          ? `<p class="mut">Version ${esc(UP.version)} is ready. ${updAct()}</p>`
+          : ['downloading', 'restarting'].includes(UP.state)
+            ? `<p class="mut">${updBtn()}</p>`
+            : '',
+      lib: () => D.lib,
+      modal: h => modal(h, 'small'),
+      close: closeModal,
+      toast,
+    });
     theme();
     draw();
-    loadFriends();
+    if (gate.signedIn()) loadFriends();
     gc.call('changes')
       .then(c => {
         CH = c;
@@ -2265,11 +2366,9 @@ gc.call('init')
     gc.call('shareState')
       .then(gotShare)
       .catch(() => {});
-    return intro()
-      .catch(() => {
-        $('#intro').hidden = true;
-      })
-      .then(() => setTimeout(askShare, 4000));
+    return intro().catch(() => {
+      $('#intro').hidden = true;
+    });
   })
   .catch(e => {
     $('#intro').hidden = true;

@@ -15,6 +15,7 @@ fs.cpSync(path.join(ROOT, 'ui', 'fonts'), path.join(APP, 'fonts'), { recursive: 
 for (const [from, to] of [
   ['ui/art.js', 'art.js'],
   ['ui/look.js', 'look.js'],
+  ['ui/edit.js', 'edit.js'],
   ['ui/style.css', 'pc.css'],
 ])
   fs.copyFileSync(path.join(ROOT, from), path.join(APP, to));

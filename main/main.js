@@ -1,4 +1,18 @@
-const { app, BrowserWindow, ipcMain, protocol, net, shell, dialog, Tray, Menu, nativeImage, screen, powerMonitor } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  protocol,
+  net,
+  shell,
+  dialog,
+  Tray,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  screen,
+  powerMonitor,
+} = require('electron');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -9,8 +23,11 @@ const procs = require('./procs');
 const friends = require('./friends');
 const presence = require('./presence');
 const ach = require('./achievements');
+const online = require('./online');
+const account = require('./account');
 const share = require('./share');
 const phone = require('./phone');
+const chat = require('./chat');
 const cards = require('./card');
 const { isCreator } = require('./creator');
 const P = require('./progress');
@@ -31,6 +48,8 @@ let win = null,
   steamPath = null;
 let lib = { games: [], steam: {}, epic: {} };
 let S = P.blank(),
+  epicHere = null, // the Epic account on this PC, scrambled
+  steamHere = '', // the name of the Steam account on this PC, linked or not
   owner = false,
   joined = null,
   service = 'wait';
@@ -71,6 +90,7 @@ function normalize(s) {
 }
 let timer = null;
 const save = () => {
+  account.touch();
   share.touch();
   phone.touch();
   clearTimeout(timer);
@@ -95,16 +115,28 @@ async function refresh() {
   const ep = epic.scan(saved);
   if (ep.changed) writeJson(path.join(DATA, 'epic.json'), ep.saved);
   steamPath = st.path || null;
-  // Nothing in the save file, the profile editor or an imported backup can turn this on.
-  owner = isCreator(st.signedIn);
+  // Nothing in the save file, the profile editor or an imported backup can turn this on. Only the Gaming Center account that is
+  // linked to the creator's own Steam account has it, and only while that Steam account is signed in.
+  owner = !!st.signedIn && (!account.name() || account.steam() === st.signedIn) && (isCreator(st.signedIn) || account.creator());
+  epicHere = ep.account;
+  steamHere = posing(st.name) ? '' : st.name || '';
+  const own = { steam: account.mine('steam', st.account), epic: account.mine('epic', ep.account) };
   lib = {
     games: [...st.games, ...ep.games],
-    steam: { found: st.found, name: !owner && posing(st.name) ? null : st.name, account: st.account, unnamed: st.unknown.length },
-    epic: { found: ep.found, linked: ep.linked },
+    steam: {
+      found: st.found,
+      name: !own.steam || (!owner && posing(st.name)) ? null : st.name,
+      account: st.account,
+      unnamed: st.unknown.length,
+      own: own.steam,
+    },
+    epic: { found: ep.found, linked: ep.linked, own: own.epic },
   };
+  for (const g of lib.games) if (!own[g.store]) g.guest = true;
   ach.use(path.join(DATA, 'achievements'), st.account, steamPath);
   for (const g of lib.games) if (g.store === 'steam') g.ach = ach.counts(g.id) || g.ach;
-  loadJoined(st.account);
+  if (account.state() === 'in') P.raise(S, lib.games);
+  loadJoined(account.name() ? account.steam() : st.account);
   if (st.unknown.length && !resolving) {
     resolving = true;
     steam
@@ -182,7 +214,7 @@ function setJoined(d, state) {
   joined = d;
   service = state;
   if ((d && d.join()) !== was && lib.games.length) {
-    change(() => null);
+    if (account.ready()) change(() => null);
     push('library', view());
   }
 }
@@ -215,7 +247,17 @@ function loadJoined(acct) {
 }
 const sum = () => P.summary(S, lib.games, owner, joined);
 function view() {
-  return { lib, state: publicState(), sum: sum(), owner, service, me, running: runningKeys(), version: app.getVersion() };
+  return {
+    lib,
+    state: publicState(),
+    sum: sum(),
+    owner,
+    service,
+    me,
+    acct: account.current(),
+    running: runningKeys(),
+    version: app.getVersion(),
+  };
 }
 // For everyone except the creator, tag settings are refused and "Creator" can't be used as a name.
 const { posing } = cards;
@@ -289,6 +331,11 @@ const PROFILE = {
   noteTitle: v => str(v, 40),
   creatorText: v => str(v, 18),
   creatorStyle: id,
+  effect: id,
+  avatarSize: id,
+  nameSize: id,
+  columns: id,
+  panel: id,
 };
 const SETTINGS = {
   sound: bool,
@@ -304,6 +351,7 @@ const SETTINGS = {
   view: id,
   tile: v => num(v, 110, 260),
   sort: id,
+  mode: v => (['auto', 'light', 'dark'].includes(v) ? v : undefined),
 };
 const META = { fav: bool, hidden: bool, status: v => (v === null ? null : id(v)), rating: v => num(v, 0, 5), notes: v => str(v, 4000) };
 function assign(target, src, rules) {
@@ -313,6 +361,111 @@ function assign(target, src, rules) {
     if (c !== undefined) target[k] = c;
   }
 }
+
+// ---- the Gaming Center account ----
+// The Steam account to use online: the one on this PC, if it is the linked one.
+const linkedSteam = () =>
+  account.state() === 'in' && lib.steam.account && lib.steam.account === account.steam() ? lib.steam.account : null;
+const cleanLists = l =>
+  (Array.isArray(l) ? l : [])
+    .slice(0, 100)
+    .map(c => ({ id: id(c?.id) || crypto.randomUUID(), name: str(c?.name, 40) || 'Collection', games: ids(c?.games, 5000) || [] }));
+// What came from online follows the same rules as what is typed here. Simple values this version doesn't know are passed on, because
+// another PC may already have a newer version.
+function fromOnline(d) {
+  if (!d || typeof d !== 'object' || d.v !== 1) throw new Error('Your online progress couldn’t be read.');
+  const checked = (src, rules) => {
+    const o = {};
+    for (const [k, v] of Object.entries(src || {}))
+      if (
+        !Object.hasOwn(rules, k) &&
+        /^\w{1,30}$/.test(k) &&
+        k !== '__proto__' &&
+        (['number', 'boolean'].includes(typeof v) || (typeof v === 'string' && v.length < 1000))
+      )
+        o[k] = v;
+    assign(o, src, rules);
+    return o;
+  };
+  const { link, epicFriends, ...s } = normalize({ ...d });
+  return {
+    ...s,
+    profile: checked(d.profile, PROFILE),
+    settings: checked(d.settings, SETTINGS),
+    meta: Object.fromEntries(
+      Object.entries(s.meta)
+        .filter(([k]) => id(k))
+        .map(([k, v]) => [k, checked(v, META)]),
+    ),
+    collections: cleanLists(d.collections),
+  };
+}
+const isPicture = b =>
+  /^(89504e47|ffd8ff|47494638)/.test(b.toString('hex', 0, 4)) ||
+  (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP');
+const accountHooks = {
+  save: () => S,
+  flush,
+  clean: fromOnline,
+  use(s) {
+    S = normalize(s);
+    if (account.state() === 'in') P.raise(S, lib.games);
+    if (P.payLevels(S, sum().level).gained) save();
+    flush();
+    applySettings();
+    push('library', view());
+    share.touch(share.current().state === 'none' ? 0 : undefined);
+    phone.touch();
+  },
+  steam: () => lib.steam.account || null,
+  epic: () => epicHere,
+  async who() {
+    await refresh();
+    push('library', view());
+    share.touch(0);
+    phone.touch();
+  },
+  here: () => ({
+    steam: !!lib.steam.account,
+    steamName: steamHere,
+    epic: !!epicHere,
+    epicGames: lib.games.filter(g => g.store === 'epic' && g.kind === 'game').length,
+    level: sum().level,
+    cards: S.totals.cards,
+  }),
+  out() {
+    share.drop();
+    refresh()
+      .then(() => push('library', view()))
+      .catch(() => {});
+  },
+  steamKey: (who, key) => share.useKey(who, key),
+  hasPicture: n => fs.existsSync(path.join(USER, path.basename(n))),
+  // As it is when it is small enough, or else made smaller.
+  picture(n) {
+    try {
+      const f = path.join(USER, path.basename(n));
+      if (fs.statSync(f).size < 1800000) return fs.readFileSync(f);
+      const i = nativeImage.createFromPath(f);
+      if (i.isEmpty()) return null;
+      for (const width of [1920, 1280]) {
+        const b = (i.getSize().width > width ? i.resize({ width }) : i).toJPEG(82);
+        if (b.length < 1800000) return b;
+      }
+    } catch {
+      /* the other PC shows the drawn one instead */
+    }
+    return null;
+  },
+  keepPicture(n, b) {
+    if (!isPicture(b)) return;
+    fs.mkdirSync(USER, { recursive: true });
+    fs.writeFileSync(path.join(USER, path.basename(n)), b);
+    push('library', view());
+  },
+  changed: s => push('acct', s),
+  focus: () => show(),
+};
 
 // ---- friends ----
 // The list comes from Steam, and the last good copy is kept for when it can't be reached. There is no Epic list: Epic only shares
@@ -348,7 +501,15 @@ const steamId = v => {
 function shareCard() {
   if (!lib.games.length) return null;
   const games = S.settings.shareGames !== false && ach.isPublic();
-  return cards.build({ save: S, library: lib.games, sum: sum(), name: lib.steam.name, owner, version: app.getVersion(), games });
+  return cards.build({
+    save: S,
+    library: lib.games,
+    sum: sum(),
+    name: lib.steam.name || account.name(),
+    owner,
+    version: app.getVersion(),
+    games,
+  });
 }
 
 // ---- the phone app ----
@@ -378,13 +539,30 @@ function phoneData() {
     save: S,
     library: lib.games,
     sum: sum(),
-    name: lib.steam.name,
+    name: lib.steam.name || account.name(),
     owner,
     version: app.getVersion(),
     friends: mine,
     latest: ach.latest(60),
+    edited: Math.max(phone.edited(), S.edited),
     pictures: { avatar: small('avatar', S.profile.avatarFile, 320), background: small('background', S.profile.backgroundFile, 1280) },
   });
+}
+
+// A profile change made on the person's own phone goes through the same rules as one made here. The names of picture files are
+// never taken from outside: a picture arrives as the picture itself.
+function fromPhone({ fields, photos, at }) {
+  const o = { ...fields };
+  for (const k of ['avatarFile', 'backgroundFile']) {
+    if (o[k] !== null) delete o[k];
+    const b = Buffer.from(/^data:image\/jpeg;base64,([\w+/=]+)$/.exec(photos?.[k] || '')?.[1] || '', 'base64');
+    if (b.length < 1500000 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff && !nativeImage.createFromBuffer(b).isEmpty())
+      o[k] = store(b, '.jpg');
+  }
+  assign(S.profile, allowed(o), PROFILE);
+  S.edited = Math.max(S.edited, +at || 0);
+  save();
+  push('profile', publicState().profile);
 }
 
 // ---- achievements ----
@@ -406,7 +584,8 @@ function achChanged(id, fresh) {
 }
 // Finished games count towards the Perfectionist badge.
 function achFilled() {
-  change(() => null);
+  if (account.state() === 'in') P.raise(S, lib.games);
+  if (account.ready()) change(() => null);
   push('library', view());
 }
 
@@ -558,7 +737,9 @@ function store(buf, ext) {
   return n;
 }
 
+const chrome = () => (nativeTheme.shouldUseDarkColors ? { back: '#0a0e16', symbols: '#dfe7f5' } : { back: '#e9eef6', symbols: '#1a2436' });
 function applySettings() {
+  nativeTheme.themeSource = { light: 'light', dark: 'dark' }[S.settings.mode] || 'system';
   if (app.isPackaged)
     app.setLoginItemSettings({
       openAtLogin: !!S.settings.startup,
@@ -606,16 +787,18 @@ const show = () => {
 const api = {
   init: async () => {
     if (!lib.games.length) await refresh();
-    if (lib.games.length) change(() => null);
+    if (lib.games.length && account.ready()) change(() => null);
+    account.go();
     trayMenu();
     if (!epicLast) tick(true);
     return view();
   },
   refresh: async () => {
     await refresh();
-    const r = change(() => null);
+    const before = sum().level;
+    if (account.ready()) change(() => null);
     trayMenu();
-    return { ...view(), before: r.before };
+    return { ...view(), before };
   },
   open: (k, n) => change(() => P.open(S, [game(k)], num(n, 1, 1e6) || 1)),
   openAll: () => change(() => P.open(S, lib.games, 1e6)),
@@ -648,9 +831,7 @@ const api = {
     return m;
   },
   collections: l => {
-    S.collections = (Array.isArray(l) ? l : [])
-      .slice(0, 100)
-      .map(c => ({ id: id(c.id) || crypto.randomUUID(), name: str(c.name, 40) || 'Collection', games: ids(c.games, 5000) || [] }));
+    S.collections = cleanLists(l);
     save();
     return S.collections;
   },
@@ -669,9 +850,47 @@ const api = {
   achAll: () => ach.overview(),
   achSaved: k => achFor(ach.saved(steamGame(k).id)),
   achLoad: async k => achFor(await ach.load(steamGame(k).id)),
+  accountState: () => account.current(),
+  accountNew: (name, pass) => account.create(name, pass),
+  accountIn: (name, pass) => account.enter(name, pass),
+  accountProve: () => void account.prove(),
+  accountReset: (name, code, pass) => account.reset(name, code, pass),
+  accountCancel: () => account.cancel(),
+  accountSteam: () => void account.linkSteam(),
+  accountEpic: async () => {
+    await refresh(); // the launcher may have been opened just now
+    return account.linkEpic();
+  },
+  // Only for people who really don't have one.
+  accountNoSteam: () => {
+    if (lib.steam.account) throw new Error('Steam is on this PC, so link that account.');
+    return account.noSteam();
+  },
+  accountNoEpic: () => {
+    if (epicHere) throw new Error('An Epic Games account is on this PC, so link that one.');
+    return account.noEpic();
+  },
+  accountRetry: () => account.retry(),
+  accountSync: async () => {
+    await account.sync();
+    return account.current();
+  },
+  accountPass: (old, pass) => account.password(old, pass),
+  accountOut: () => account.out(),
+  accountDelete: pass => account.erase(pass),
+  accountFile: async (name, code) => {
+    const r = await dialog.showSaveDialog(win, {
+      defaultPath: 'gaming-center-recovery-code.txt',
+      filters: [{ name: 'Text', extensions: ['txt'] }],
+    });
+    if (r.canceled) return false;
+    fs.writeFileSync(
+      r.filePath,
+      `Gaming Center recovery code\r\n\r\nUsername: ${str(name, 40)}\r\nRecovery code: ${str(code, 40)}\r\n\r\nUse it to set a new password if you forget yours. Don't share it.\r\n`,
+    );
+    return true;
+  },
   shareState: () => share.current(),
-  shareSignIn: () => share.signIn(),
-  shareCancel: () => share.cancel(),
   shareHere: ids => share.here(ids),
   phoneState: () => phone.current(),
   phoneLook: () => phone.look(),
@@ -683,6 +902,11 @@ const api = {
     return c ? { ...c, at: +r.at || 0 } : null;
   },
   steamFriends: steamList,
+  chatState: () => chat.current(),
+  chatPlace: (box, id) => chat.place(box, id ? steamId(id) : null),
+  chatHide: leaving => chat.hide(leaving === true),
+  chatReload: () => chat.reload(),
+  chatSignOut: () => chat.signOut(),
   steamFriend: (id, what) =>
     openStore(what === 'chat' ? 'steam://friends/message/' + steamId(id) : 'steam://url/SteamIDPage/' + steamId(id)),
   steamAvatar: async () => {
@@ -697,7 +921,8 @@ const api = {
       filters: [{ name: 'Backup', extensions: ['json'] }],
     });
     if (r.canceled) return false;
-    writeJson(r.filePath, S);
+    const { link, ...rest } = S;
+    writeJson(r.filePath, rest);
     return true;
   },
   restore: async () => {
@@ -714,7 +939,18 @@ const api = {
       delete set[k];
       if (S.settings[k] !== undefined) set[k] = S.settings[k];
     }
-    S = normalize({ ...s, profile: clean, settings: set, epicFriends: undefined });
+    // What belongs to the account stays as it is.
+    S = normalize({
+      ...s,
+      profile: clean,
+      settings: set,
+      epicFriends: undefined,
+      link: S.link,
+      sync: S.sync,
+      peak: S.peak,
+      edited: S.edited,
+    });
+    save();
     flush();
     applySettings();
     return view();
@@ -725,12 +961,12 @@ const api = {
       if (!win || win.isVisible()) r(true);
       else win.once('show', () => r(true));
     }),
-  titlebar: c => {
-    if (win && hex(c)) win.setTitleBarOverlay({ color: '#00000000', symbolColor: c, height: 44 });
-  },
 };
+// Without an account only these work.
+const BEFORE = /^(init|refresh|shown|changes|update\w+|account\w+|shareState|phoneState|chatState|chatHide)$/;
 ipcMain.handle('gc', async (e, name, ...args) => {
   if (!e.senderFrame?.url.startsWith('gc://app/') || !Object.hasOwn(api, name)) return { error: 'Not allowed.' };
+  if (!account.ready() && !BEFORE.test(name)) return { error: 'Sign in to Gaming Center first.' };
   try {
     return { ok: await api[name](...args) };
   } catch (err) {
@@ -766,11 +1002,11 @@ function create() {
     minWidth: 980,
     minHeight: 640,
     show: false,
-    backgroundColor: '#0a0e16',
+    backgroundColor: chrome().back,
     title: 'Gaming Center',
     icon: path.join(UI, 'img', 'icon.png'),
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#dfe7f5', height: 44 },
+    titleBarOverlay: { color: '#00000000', symbolColor: chrome().symbols, height: 44 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -788,6 +1024,7 @@ function create() {
   });
   win.on('focus', () => {
     beat();
+    account.looked();
     if (Date.now() - epicLast > 20000) tick(true);
   });
   win.on('close', e => {
@@ -797,37 +1034,55 @@ function create() {
       win.hide();
     }
   });
+  chat.start(win, s => push('chat', s));
   win.loadURL('gc://app/index.html');
 }
 app.on('second-instance', show);
-app.on('before-quit', () => {
+// The last changes are sent before closing, so another PC has them right away. Never waits longer than a few seconds.
+let sent = false;
+app.on('before-quit', e => {
   quitting = true;
+  if (sent || !account.dirty()) return;
+  sent = true;
+  e.preventDefault();
+  if (win && !win.isDestroyed()) win.hide();
+  flush();
+  Promise.race([account.sync(), new Promise(r => setTimeout(r, 4000))])
+    .catch(() => {})
+    .finally(() => app.quit());
 });
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', flush);
 app.whenReady().then(async () => {
   protocol.handle('gc', serve);
   S = load();
+  account.start(DATA, accountHooks);
   steamPath = await steam.findSteam();
-  create();
   applySettings();
+  create();
+  nativeTheme.on('updated', () => {
+    if (!win || win.isDestroyed()) return;
+    win.setBackgroundColor(chrome().back);
+    win.setTitleBarOverlay({ color: '#00000000', symbolColor: chrome().symbols, height: 44 });
+  });
   update.start(s => push('update', s));
   share.start(path.join(DATA, 'share.json'), {
-    account: () => lib.steam.account || null,
+    account: linkedSteam,
+    key: account.keyFor,
     sharing: () => S.settings.share !== false,
     card: shareCard,
     changed: s => push('share', s),
-    focus: show,
   });
   phone.start(path.join(DATA, 'phone.json'), {
-    account: () => lib.steam.account || null,
+    account: linkedSteam,
     data: phoneData,
+    apply: fromPhone,
     games: () => lib.games.filter(g => g.store === 'steam' && !S.meta[g.key]?.hidden),
     achDir: () => ach.folder(),
     call: share.asMe,
     changed: s => push('phone', s),
-    address: share.address ? share.address + '/app/' : '',
-    local: share.local,
+    address: online.ADDRESS ? online.ADDRESS + '/app/' : '',
+    local: online.LOCAL,
   });
   ach.start({
     games: () => lib.games.filter(g => g.store === 'steam' && g.kind === 'game'),

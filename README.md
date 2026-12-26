@@ -7,10 +7,13 @@ Your Steam and Epic games in one library, with levels, booster packs and a profi
 1. Sign in to Steam, the Epic Games Launcher, or both on your PC.
 2. Download the file above and open it. There is nothing to install.
 3. The app isn't signed with a paid certificate, so Windows may show a warning. If you trust this download, choose More info, then Run anyway.
+4. Create a Gaming Center account with a username and password, then link your Steam and Epic Games accounts.
+
+Sign in with the same username on another PC to get the same level, cards, gems and profile there.
 
 **On your iPhone**
 
-Gaming Center also runs on your phone, made to fit both screens of the iPhone Duo and fine on other iPhones too. It shows your games, playtime, achievements, cards, badges and friends. It is for looking, so games are still started on your PC.
+Gaming Center also runs on your phone, made to fit both screens of the iPhone Duo and fine on other iPhones too. It shows your games, playtime, achievements, cards, badges and friends. You can edit your profile on it too. Games are still started on your PC.
 
 1. On your PC, open Settings, then iPhone app, and press Connect a phone.
 2. Scan the code it shows with your phone. In Safari, tap Share, then Add to Home Screen.
@@ -33,21 +36,34 @@ For some of this it runs two tools that come with Windows: `reg.exe` to look up 
 **What it saves on your PC**
 
 - Your progress, profile and settings, in `%APPDATA%\Gaming Center`
-- If you sign in to visit friends or connect a phone, a key for the online service, locked by Windows to your account on this PC
+- After you sign in, keys for the online service, locked by Windows to your account on this PC. Your password is never saved
+- If you use Steam Chat, Steam's own sign-in cookies, the same as in a browser. Sign out in the chat page deletes them
 - If you turn on "Start with Windows", the usual Windows startup entry
 
 **What it connects to**
 
 - Steam: game names and pictures, and your public profile, friends list, status and achievements
+- Steam Chat: only when you open it. It is Steam's own web page shown in a panel, so what you type goes straight to Steam
 - Epic: the list of free games and game pictures
 - GitHub: to check for updates and download them when you click Update
-- Gaming Center's own online service: only after you sign in to visit friends or connect a phone, as described below
+- Gaming Center's own online service: for your account, visiting friends and your phone, as described below
 
-It never asks for your Steam or Epic password. It has no ads and no tracking.
+It never asks for your Steam or Epic password. You only sign in on Steam's own pages, which the app doesn't read. It has no ads and no tracking.
+
+**What your account keeps online**
+
+- Your username, and when the account was made and last used. No email address
+- Your password only as a salted hash. Your PC scrambles it first, in a way that is slow on purpose, so the password itself is never sent. The same goes for your recovery code
+- Which Steam account you linked. You prove it on Steam's own page in your browser, and the app never sees your Steam password
+- A scrambled version of your Epic Games account number, to recognize the same account on another PC. The app gets it from the Epic Games Launcher's files and never asks you to sign in to Epic
+- One copy of your progress: XP, gems, cards, badges, profile with your own pictures, notes, ratings, collections and settings. Only your own signed-in PCs can get it
+- To stop password guessing, a scrambled version of the internet address that tries to sign in, for two days at most
+
+If you forget your password, your recovery code or your linked Steam account gets you back in. Deleting your account in Settings deletes all of this right away, and so do two years without using it. You can read exactly how it works in [`main/account.js`](main/account.js), [`main/merge.js`](main/merge.js) and [`server/account.js`](server/account.js).
 
 **What gets shared when you visit friends**
 
-Nothing is uploaded until you choose Sign in through Steam. That opens Steam's own page in your browser, and the app never sees your password. After that, sharing is on: a copy of your profile goes online, and anyone signed in to Gaming Center can visit it.
+Once your Steam account is linked, sharing is on: a copy of your profile goes online, and anyone signed in to Gaming Center can visit it.
 
 - Shared: your Steam ID, name, level, badges, best cards, and how your profile looks and reads, with the games, playtime and achievements in your showcases
 - Never shared: notes on games, ratings, collections, hidden games, your location, and pictures from your PC
@@ -62,7 +78,8 @@ This is separate from your shared profile, and it only starts when you press Con
 - In the copy: your games with playtime, achievements, notes, ratings and collections, your cards and badges, your profile with its pictures and location, and your Steam friends list
 - Not in the copy: hidden games
 - While the phone app is open, the service asks Steam for your public friends list, to show who is online
-- A phone connects with a code that works once and runs out after 10 minutes. It can look, but it can't change anything on your PC
+- A phone connects with a code that works once and runs out after 10 minutes. It can change your profile, and nothing else on your PC
+- When you edit your profile on your phone, the change and any photo you picked wait online until your PC has saved them, then they are deleted there. The app on your PC checks every change against the same rules as its own editor
 
 Disconnecting in Settings deletes the copy, and so does disconnecting your last phone. A copy that hasn't been updated for six months is deleted too. You can read exactly what is sent in [`main/phone.js`](main/phone.js).
 
@@ -75,11 +92,11 @@ Disconnecting in Settings deletes the copy, and so does disconnecting your last 
 | `main/` | The part that talks to Windows, Steam and Epic |
 | `ui/` | Everything you see: pages, styles, artwork and fonts |
 | `phone/` | The iPhone app |
-| `server/` | The small online service that keeps shared profiles and the copy for your phone |
+| `server/` | The small online service that keeps accounts, shared profiles and the copy for your phone |
 | `tools/` | The scripts that sign a new version and put the phone app together |
 | `build/` | The app's icon and logo |
 
-Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, [`main/share.js`](main/share.js) sends and gets profiles, and [`main/main.js`](main/main.js) ties it all together.
+Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, [`main/account.js`](main/account.js) signs you in and keeps your PCs the same, [`main/share.js`](main/share.js) sends and gets profiles, [`main/chat.js`](main/chat.js) shows Steam Chat, [`ui/edit.js`](ui/edit.js) is the profile editor on both your PC and phone, and [`main/main.js`](main/main.js) ties it all together.
 
 ## Build it yourself
 
@@ -104,7 +121,7 @@ Get-FileHash .\Gaming-Center.exe
 
 ## The online part
 
-Shared profiles, and the phone app with its private copies, are kept by a small service in [`server/worker.js`](server/worker.js). It runs on Cloudflare Workers with a D1 database. You don't need it to build the app. To run your own, put your database's ID in `server/wrangler.toml`, load `server/schema.sql` into it, run `node tools/phone.js` to put the phone app together, deploy with Cloudflare's `wrangler` tool, and put the address in `package.json` under `share.server`.
+Accounts, shared profiles, and the phone app with its private copies are kept by a small service in [`server/worker.js`](server/worker.js) and [`server/account.js`](server/account.js). It runs on Cloudflare Workers with a D1 database. Without `share.server` in `package.json`, the app works on one PC without an account. To run your own service, put your database's ID in `server/wrangler.toml`, load `server/schema.sql` into it, run `node tools/phone.js` to put the phone app together, deploy with Cloudflare's `wrangler` tool, and put the address in `package.json` under `share.server`.
 
 ## License
 

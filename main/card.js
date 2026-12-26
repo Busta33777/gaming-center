@@ -3,7 +3,24 @@
 //
 // Never shared: notes on games, ratings, collections, hidden games, folders, location, and pictures from this PC.
 const TEXT = { name: 32, tagline: 80, bio: 600, mood: 60, note: 1000, noteTitle: 40, creatorText: 18 };
-const LOOK = ['avatar', 'avatarShape', 'frame', 'background', 'accent', 'base', 'font', 'nameStyle', 'title', 'layout', 'creatorStyle'];
+const LOOK = [
+  'avatar',
+  'avatarShape',
+  'frame',
+  'background',
+  'accent',
+  'base',
+  'font',
+  'nameStyle',
+  'title',
+  'layout',
+  'creatorStyle',
+  'effect',
+  'avatarSize',
+  'nameSize',
+  'columns',
+  'panel',
+];
 const HEX = ['accentA', 'accentB'];
 const NUM = { bgDim: [0, 90], bgBlur: [0, 30], radius: [0, 28], glass: [20, 100] };
 const SHOWS = ['favorite', 'stats', 'badges', 'cards', 'grid', 'recent', 'top', 'achievements', 'note', 'crafted'];

@@ -1,4 +1,27 @@
 /* The phone app. pc.css (the PC app's own styles) comes first, for profiles, cards, badges and artwork; this is the layout. */
+:root {
+  --ok: #7ee2a8;
+  --info: #7cc4ff;
+}
+.light {
+  --ok: #0f7040;
+  --info: #1460ab;
+}
+/* Before the first page is drawn. */
+@media (prefers-color-scheme: light) {
+  :root:not(.dark) {
+    --bg: #e9eef6;
+  }
+}
+/* Opened from Safari's Home Screen icon the clock is always white, so it gets something dark behind it. */
+.web.light body::before {
+  content: '';
+  position: fixed;
+  z-index: 8;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top);
+  background: #131a27;
+}
 html {
   -webkit-text-size-adjust: 100%;
   background: var(--bg);
@@ -237,10 +260,10 @@ body.m {
   margin-top: 7px;
 }
 .mline small.s-game {
-  color: #7ee2a8;
+  color: var(--ok);
 }
 .mline small.s-online {
-  color: #7cc4ff;
+  color: var(--info);
 }
 .mline .fp-av,
 .mper .fp-av {
@@ -279,7 +302,7 @@ body.m {
   margin: 14px 0;
   border-radius: var(--r);
   overflow: hidden;
-  background: var(--s2);
+  background: #1a2230;
 }
 .mhero > img,
 .mcover > img {
@@ -525,7 +548,7 @@ body.m {
   margin: -8px 0;
 }
 .m .rr {
-  color: #f2c75c;
+  color: var(--gold);
 }
 .mcards {
   display: grid;
@@ -637,6 +660,140 @@ body.m {
   margin: 5px 0;
 }
 
+/* Profile styles that need more room than a phone has */
+.mper .mbox {
+  border: 0 solid transparent;
+}
+.nsz-small .mpn h1 {
+  font-size: 22px;
+}
+.nsz-large .mpn h1 {
+  font-size: 34px;
+}
+.nsz-huge .mpn h1 {
+  font-size: 42px;
+  line-height: 1.12;
+}
+
+/* ---- editing my profile ---- */
+.mprev {
+  position: sticky;
+  z-index: 4;
+  top: calc(var(--top) + 52px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 15px;
+  border-radius: var(--r);
+  overflow: hidden;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 20px #0004;
+}
+.mprev > :not(.mbg) {
+  position: relative;
+}
+.mprev > .mbg {
+  position: absolute;
+  inset: 0;
+}
+.mprev .mbg::after {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--s1) 90%, transparent) 38%);
+}
+.mprev b {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 19px;
+  line-height: 1.35;
+}
+.mprev small {
+  display: block;
+  line-height: 1.35;
+}
+.mparts {
+  display: flex;
+  gap: 6px;
+  margin: 14px calc(var(--side) * -1) 0;
+  padding: 0 var(--side);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mparts button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 22px;
+  font-weight: 600;
+  color: var(--mut);
+  background: var(--s1);
+}
+.mparts [aria-selected='true'] {
+  color: var(--ink);
+  background: var(--grad);
+}
+.m .ebody {
+  overflow: visible;
+  padding: 14px;
+}
+.ebody input:not([type]),
+.ebody textarea,
+.ebody select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--s2);
+  font-size: 16px; /* anything smaller makes the iPhone zoom in */
+}
+.ebody textarea {
+  min-height: 104px;
+}
+.ebody .fld > span {
+  font-size: 14px;
+}
+.ebody input[type='range'] {
+  height: 40px;
+}
+.ebody .txt button {
+  min-height: 44px;
+  padding: 7px 14px;
+  font-size: 15px;
+}
+.ebody .avs {
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+}
+.ebody .sw {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+}
+.ebody .ths {
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+}
+.ebody .shr label {
+  min-height: 44px;
+  font-size: 15px;
+}
+.ebody [type='checkbox'] {
+  width: 22px;
+  height: 22px;
+}
+.ebody .mut + * {
+  margin-top: 12px;
+}
+
+.light .mper .mbg::after {
+  background: linear-gradient(transparent 20%, color-mix(in srgb, var(--s1) 95%, transparent) 45%);
+}
+@media (min-width: 700px) {
+  .mprev {
+    top: calc(var(--top) + 10px);
+  }
+}
+
 /* ---- first time ---- */
 .mwel {
   display: grid;
@@ -690,7 +847,7 @@ body.m {
   display: none;
 }
 .merr {
-  color: #ffb4a8;
+  color: var(--red);
 }
 #say {
   position: fixed;

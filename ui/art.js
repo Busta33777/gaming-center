@@ -42,25 +42,46 @@ export const accents = [
   ['cyber', 'Cyber', '#fcee0a', '#00f0ff'],
   ['matrix', 'Terminal', '#22ff6c', '#0c9c42'],
   ['royal', 'Royal', '#7b3ff2', '#ffc94d'],
+  ['ocean', 'Ocean', '#0077ff', '#00e5c0'],
+  ['peach', 'Peach', '#ff8f70', '#ffd3a5'],
+  ['grape', 'Grape', '#8e2de2', '#ff6ec4'],
+  ['cherry', 'Cherry', '#e6194b', '#ffb3c1'],
+  ['forest', 'Forest', '#2f9e44', '#b2f2bb'],
+  ['galaxy', 'Galaxy', '#5f2cff', '#22d3ee'],
+  ['firefly', 'Firefly', '#d4ff3a', '#ffd43b'],
+  ['slate', 'Slate', '#6b7f99', '#a9bacf'],
 ].map(([id, name, a, b]) => ({ id, name, a, b }));
 
 export const bases = [
-  ['midnight', 'Midnight', '#0a0e16', '#131a27', '#1c2536'],
-  ['oled', 'OLED Black', '#000000', '#0c0d10', '#17191e'],
-  ['graphite', 'Graphite', '#121315', '#1c1e21', '#282b30'],
-  ['harbor', 'Harbor Blue', '#101a26', '#1a2838', '#25384d'],
-  ['plum', 'Plum', '#130d1a', '#1f162b', '#2d203e'],
-  ['forest', 'Forest', '#0b1310', '#14201b', '#1e3028'],
-  ['oxblood', 'Oxblood', '#150b0d', '#231417', '#341e23'],
-  ['espresso', 'Espresso', '#14100d', '#211b16', '#312820'],
-].map(([id, name, bg, s1, s2]) => ({ id, name, bg, s1, s2 }));
+  // Behind everything, panels, buttons. The last three are the same theme in light mode.
+  ['midnight', 'Midnight', '#0a0e16', '#131a27', '#1c2536', '#e9eef6', '#ffffff', '#dde5f1'],
+  ['oled', 'Pure', '#000000', '#0c0d10', '#17191e', '#ffffff', '#f6f7f9', '#e8eaee'],
+  ['graphite', 'Graphite', '#121315', '#1c1e21', '#282b30', '#ebebed', '#ffffff', '#dfe0e4'],
+  ['harbor', 'Harbor', '#101a26', '#1a2838', '#25384d', '#e2ecf5', '#f8fcff', '#d2e0ed'],
+  ['plum', 'Plum', '#130d1a', '#1f162b', '#2d203e', '#f1eaf7', '#fffcff', '#e5d9ef'],
+  ['forest', 'Forest', '#0b1310', '#14201b', '#1e3028', '#e6f0ea', '#fbfffc', '#d5e5db'],
+  ['oxblood', 'Oxblood', '#150b0d', '#231417', '#341e23', '#f6eaeb', '#fffbfb', '#ecd9db'],
+  ['espresso', 'Espresso', '#14100d', '#211b16', '#312820', '#f3ece3', '#fffcf7', '#e7dccf'],
+  ['indigo', 'Indigo', '#0b0c1e', '#161832', '#22254a', '#e9eafa', '#fcfcff', '#d9dcf3'],
+  ['teal', 'Deep Teal', '#061416', '#0e2326', '#17363a', '#e0f1f1', '#f9ffff', '#cde5e6'],
+  ['wine', 'Wine', '#180a14', '#281322', '#3a1d32', '#f8e8f1', '#fffbfd', '#efd6e4'],
+  ['steel', 'Steel', '#11161b', '#1c242b', '#2a353f', '#e6eaee', '#fcfdfe', '#d7dee5'],
+  ['moss', 'Moss', '#10120a', '#1c2013', '#2b311e', '#eff1e2', '#fefff8', '#e0e4cc'],
+  ['sapphire', 'Sapphire', '#050d24', '#0d1a3c', '#172857', '#e2e9fb', '#fafcff', '#cfdbf6'],
+  ['dune', 'Dune', '#17130a', '#262012', '#38301d', '#f7f0dc', '#fffdf5', '#ebe1c5'],
+  ['ash', 'Ash Rose', '#161113', '#241d20', '#352c30', '#f3edef', '#fffdfe', '#e5dbde'],
+].map(([id, name, bg, s1, s2, ...light]) => ({ id, name, bg, s1, s2, light }));
 
 export const fonts = [
   ['sora', 'Sora', "'Sora Variable'"],
   ['space', 'Space Grotesk', "'Space Grotesk Variable'"],
   ['exo', 'Exo 2', "'Exo 2 Variable'"],
   ['nunito', 'Nunito', "'Nunito Variable'"],
-  ['system', 'Windows default', "'Segoe UI Variable Display','Segoe UI'"],
+  ['system', 'Device default', "'Segoe UI Variable Display','Segoe UI',system-ui"],
+  ['serif', 'Storybook', "Georgia,'Times New Roman',serif"],
+  ['mono', 'Terminal', "'Cascadia Mono',ui-monospace,Menlo,Consolas,monospace"],
+  ['narrow', 'Scoreboard', "Bahnschrift,'Avenir Next Condensed','DIN Condensed'"],
+  ['hand', 'Handwritten', "'Segoe Print','Bradley Hand',Noteworthy"],
 ].map(([id, name, css]) => ({ id, name, css }));
 
 // ---- backgrounds: a CSS background plus an optional moving or patterned layer ----
@@ -108,6 +129,27 @@ export const backgrounds = [
     '',
   ],
   ['slate', 'Plain Slate', 'linear-gradient(135deg,#1d2736,#111824)', ''],
+  ['sakura', 'Sakura Night', 'linear-gradient(180deg,#1b1238 0%,#6a2f6e 60%,#e58fb1 100%)', 'petals'],
+  ['blossom', 'Blossom Day', 'linear-gradient(180deg,#8ecdf5 0%,#d8ecfb 60%,#ffd9e6 100%)', 'petals'],
+  ['fireflies', 'Firefly Field', 'linear-gradient(180deg,#04121a 0%,#0c2f2a 60%,#1f4a2a 100%)', 'fireflies'],
+  ['storm', 'Rainstorm', 'linear-gradient(180deg,#0c121b 0%,#233446 60%,#40586d 100%)', 'rainfall'],
+  ['neonrain', 'Neon Rain', 'linear-gradient(180deg,#120726 0%,#4a1466 55%,#0fa3b8 100%)', 'rainfall'],
+  ['volcano', 'Volcano', 'linear-gradient(180deg,#120404 0%,#6b140c 50%,#ff7a2b 100%)', 'mountains'],
+  ['tundra', 'Polar Morning', 'linear-gradient(180deg,#5c86b8 0%,#b9d6ec 60%,#f1f7fb 100%)', 'mountains'],
+  ['honey', 'Honeycomb', 'radial-gradient(90% 90% at 30% 20%,#e8a317 0%,#7a4a06 55%,#241502 100%)', 'hex'],
+  ['bubblegum', 'Bubble Pop', 'linear-gradient(160deg,#ff8ad4,#8a6bff 60%,#3ec6ff)', 'bubbles'],
+  [
+    'galaxy',
+    'Spiral Galaxy',
+    'radial-gradient(30% 22% at 55% 45%,#ffe7c4aa,transparent),radial-gradient(70% 50% at 55% 45%,#7a4bffaa,transparent),radial-gradient(90% 90% at 20% 90%,#0f6a8a66,transparent),#05050f',
+    'stars',
+  ],
+  ['toxic', 'Toxic Lab', 'radial-gradient(90% 90% at 50% 110%,#7dff3b 0%,#1c5a1f 35%,#061008 80%)', 'bubbles'],
+  ['valentine', 'Heartbeat', 'linear-gradient(160deg,#4a0d2c,#c2275f 60%,#ff8aa8)', 'hearts'],
+  ['paper', 'Paper White', 'linear-gradient(135deg,#f4f1ea,#dcd6ca)', 'topo'],
+  ['horizon', 'Desert Horizon', 'linear-gradient(180deg,#2b1a4d 0%,#d0574b 45%,#f6b45c 58%,#a8552b 59%,#43200f 100%)', ''],
+  ['oceanfloor', 'Ocean Floor', 'linear-gradient(180deg,#0fa0c4 0%,#07587f 45%,#04203a 100%)', 'waves'],
+  ['velvet', 'Velvet', 'radial-gradient(120% 100% at 20% 0%,#8a1440 0%,#3a0a22 55%,#14040c 100%)', 'diamonds'],
 ].map(([id, name, css, fx]) => ({ id, name, css, fx }));
 
 const uri = s => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
@@ -327,7 +369,88 @@ export const fx = {
       'fx-slide9 70s linear infinite',
     ],
   ],
+  petals: [
+    [
+      svg(
+        600,
+        600,
+        many(26, () => {
+          const x = rand() * 600,
+            y = rand() * 600;
+          return `<ellipse cx='${x.toFixed(1)}' cy='${y.toFixed(1)}' rx='${(3 + rand() * 4).toFixed(1)}' ry='${(6 + rand() * 5).toFixed(1)}' fill='#ffb7d0' opacity='${(0.4 + rand() * 0.55).toFixed(2)}' transform='rotate(${(rand() * 180).toFixed()} ${x.toFixed(1)} ${y.toFixed(1)})'/>`;
+        }),
+      ),
+      '600px 600px',
+      '0 0',
+      'repeat',
+      'fx-drift 34s linear infinite',
+    ],
+  ],
+  fireflies: [
+    [
+      svg(
+        500,
+        500,
+        many(
+          26,
+          () =>
+            `<g transform='translate(${(rand() * 500).toFixed()} ${(rand() * 500).toFixed()})' opacity='${(0.35 + rand() * 0.65).toFixed(2)}'><circle r='7' fill='#e9ff70' opacity='.22'/><circle r='2.200' fill='#f6ffb0'/></g>`,
+        ),
+      ),
+      '500px 500px',
+      '0 0',
+      'repeat',
+      'fx-rise 60s linear infinite,fx-twinkle 4s ease-in-out infinite',
+    ],
+  ],
+  rainfall: [
+    [
+      svg(
+        300,
+        400,
+        many(46, () => {
+          const x = (rand() * 300).toFixed(1),
+            y = rand() * 400;
+          return `<path d='M${x} ${y.toFixed(1)}v${(12 + rand() * 20).toFixed(1)}' stroke='#d6ecff' stroke-width='1.300' opacity='${(0.15 + rand() * 0.4).toFixed(2)}'/>`;
+        }),
+      ),
+      '300px 400px',
+      '0 0',
+      'repeat',
+      'fx-fall 1.6s linear infinite',
+    ],
+  ],
+  hearts: [
+    [
+      svg(
+        500,
+        600,
+        many(
+          20,
+          () =>
+            `<path transform='translate(${(rand() * 480).toFixed()} ${(rand() * 570).toFixed()}) scale(${(0.5 + rand() * 0.9).toFixed(2)})' d='M12 21S2 14 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 6-10 13-10 13z' fill='#ffc2d4' opacity='${(0.25 + rand() * 0.5).toFixed(2)}'/>`,
+        ),
+      ),
+      '500px 600px',
+      '0 0',
+      'repeat',
+      'fx-rise 40s linear infinite',
+    ],
+  ],
 };
+// Something moving in front of any background, a game's artwork and people's own pictures included.
+export const effects = [
+  ['none', 'None'],
+  ['snow', 'Snow'],
+  ['rainfall', 'Rain'],
+  ['petals', 'Petals'],
+  ['hearts', 'Hearts'],
+  ['fireflies', 'Fireflies'],
+  ['stars', 'Stars'],
+  ['embers', 'Embers'],
+  ['bubbles', 'Bubbles'],
+  ['confetti', 'Confetti'],
+].map(([id, name]) => ({ id, name }));
 
 // ---- avatars ----
 const eyes = (c = '#fff', y = 52, r = 6, d = 15) =>
@@ -546,6 +669,90 @@ const A = [
     '#ffb83d',
     `<path d="M14 34l18 16 18-32 18 32 18-16-8 44H22z" fill="#ffd84d"/><rect x="21" y="74" width="58" height="11" rx="3" fill="#f0a21a"/><circle cx="50" cy="16" r="6" fill="#ff5c8d"/><circle cx="13" cy="32" r="5" fill="#2fd4f0"/><circle cx="87" cy="32" r="5" fill="#2fd4f0"/><path d="M50 52l7 9-7 9-7-9z" fill="#e02460"/>`,
   ],
+  [
+    'dragon',
+    'Dragon',
+    '#0f5a3c',
+    '#7be08a',
+    `<path d="M24 30L14 8l20 12zM76 30l10-22-20 12z" fill="#ffd36b"/><path d="M22 40q0-22 28-22t28 22l-6 30q-8 18-22 18T28 70z" fill="#2fb56d"/><path d="M36 62h28l-4 18q-10 8-20 0z" fill="#a8efb6"/><circle cx="44" cy="69" r="2.5" fill="#12131c"/><circle cx="56" cy="69" r="2.5" fill="#12131c"/><path d="M30 42l16 6-14 5zM70 42l-16 6 14 5z" fill="#ffe14a"/><path d="M44 18l6-10 6 10-6 8z" fill="#ffd36b"/>`,
+  ],
+  [
+    'shark',
+    'Shark',
+    '#0b3f6b',
+    '#4fb8e8',
+    `<path d="M50 6q32 26 32 56 0 26-32 28-32-2-32-28 0-30 32-56z" fill="#6f8ba6"/><path d="M28 62q22-12 44 0 0 20-22 24-22-4-22-24z" fill="#eef4fa"/><path d="M30 63h40q-4 14-20 15-16-1-20-15z" fill="#8c2038"/><path d="M31 63l5 7 5-7 5 7 4-7 5 7 5-7 5 7 4-7z" fill="#fff"/><circle cx="34" cy="46" r="4" fill="#12131c"/><circle cx="66" cy="46" r="4" fill="#12131c"/>`,
+  ],
+  [
+    'unicorn',
+    'Unicorn',
+    '#7a3fd0',
+    '#ffb3e6',
+    `<path d="M45 26L50 2l5 24z" fill="#ffd84d"/><path d="M24 34l4-18 14 12zM76 34l-4-18-14 12z" fill="#fff"/><path d="M26 46q0-24 24-24t24 24q0 42-24 42T26 46z" fill="#fff"/><path d="M30 26q16-16 30-2-14 2-16 18-10-4-14-16z" fill="#ff7ac8"/><path d="M30 26q-10 10-8 28 8-6 10-18z" fill="#7ad0ff"/><circle cx="39" cy="54" r="4.500" fill="#2a1a4a"/><circle cx="61" cy="54" r="4.500" fill="#2a1a4a"/><ellipse cx="50" cy="76" rx="13" ry="9" fill="#ffd3ea"/><circle cx="45" cy="75" r="2" fill="#b45a8a"/><circle cx="55" cy="75" r="2" fill="#b45a8a"/>`,
+  ],
+  [
+    'dino',
+    'Dino',
+    '#14532d',
+    '#c6e85a',
+    `<path d="M50 6l8 10H42zM28 14l12 6-10 8zM72 14l-12 6 10 8z" fill="#ff8a3d"/><rect x="22" y="20" width="56" height="42" rx="18" fill="#58b84a"/><path d="M18 52h64v12q0 22-32 22T18 64z" fill="#6fd05c"/><path d="M26 66h48q-4 12-24 12T26 66z" fill="#244f1d"/><path d="M30 66l4 6 4-6 4 6 4-6 4 6 4-6 4 6 4-6 4 6 4-6z" fill="#fff"/><circle cx="37" cy="40" r="7" fill="#fff"/><circle cx="63" cy="40" r="7" fill="#fff"/><circle cx="38" cy="41" r="3.500" fill="#12131c"/><circle cx="62" cy="41" r="3.500" fill="#12131c"/>`,
+  ],
+  [
+    'vampire',
+    'Vampire',
+    '#2a0a1c',
+    '#b3122f',
+    `<path d="M10 92q0-34 18-34h44q18 0 18 34z" fill="#8c1027"/><ellipse cx="50" cy="48" rx="25" ry="31" fill="#efe6ee"/><path d="M24 46q-2-34 26-34t26 34q-6-16-14-18l-12 12-12-12q-8 2-14 18z" fill="#17131f"/><circle cx="40" cy="50" r="4" fill="#d81e3b"/><circle cx="60" cy="50" r="4" fill="#d81e3b"/><path d="M39 64h22q-11 6-22 0z" fill="#7a0d22"/><path d="M42 65l2.500 7 2.500-7zM53 65l2.500 7 2.500-7z" fill="#fff"/>`,
+  ],
+  [
+    'octopus',
+    'Octopus',
+    '#3b1470',
+    '#ff7ab6',
+    `<path d="M20 44q0-32 30-32t30 32v18q8 2 8 14-8 0-12-6-2 16-10 16-6-2-6-12-2 14-10 14t-10-14q0 10-6 12-8 0-10-16-4 6-12 6 0-12 8-14z" fill="#ff5c93"/><circle cx="39" cy="46" r="8" fill="#fff"/><circle cx="61" cy="46" r="8" fill="#fff"/><circle cx="40" cy="48" r="4" fill="#12131c"/><circle cx="60" cy="48" r="4" fill="#12131c"/><path d="M43 61q7 6 14 0" stroke="#12131c" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+  ],
+  [
+    'snowman',
+    'Snowman',
+    '#1f5f9c',
+    '#d6f0ff',
+    `<rect x="32" y="4" width="36" height="22" rx="3" fill="#1b2233"/><rect x="24" y="23" width="52" height="7" rx="3" fill="#1b2233"/><rect x="32" y="17" width="36" height="6" fill="#d8324a"/><circle cx="50" cy="54" r="29" fill="#fff"/><path d="M24 76q26 14 52 0l2 10q-28 14-56 0z" fill="#d8324a"/><circle cx="40" cy="48" r="4" fill="#1b2233"/><circle cx="60" cy="48" r="4" fill="#1b2233"/><path d="M48 54l22 5-22 4z" fill="#ff8a2b"/>`,
+  ],
+  [
+    'koala',
+    'Koala',
+    '#3e5a4a',
+    '#b7d6a4',
+    `<circle cx="22" cy="34" r="17" fill="#8d98a8"/><circle cx="78" cy="34" r="17" fill="#8d98a8"/><circle cx="22" cy="34" r="9" fill="#e6c4cf"/><circle cx="78" cy="34" r="9" fill="#e6c4cf"/><ellipse cx="50" cy="54" rx="32" ry="31" fill="#a3aebd"/><ellipse cx="50" cy="60" rx="8" ry="12" fill="#262b36"/><circle cx="35" cy="50" r="4.500" fill="#12131c"/><circle cx="65" cy="50" r="4.500" fill="#12131c"/>`,
+  ],
+  [
+    'bee',
+    'Bee',
+    '#c97a00',
+    '#ffe48a',
+    `<path d="M36 18q-4-12-14-12M64 18q4-12 14-12" stroke="#1d1810" stroke-width="4" fill="none" stroke-linecap="round"/><ellipse cx="16" cy="50" rx="13" ry="20" fill="#eaf7ff" opacity=".9"/><ellipse cx="84" cy="50" rx="13" ry="20" fill="#eaf7ff" opacity=".9"/><circle cx="50" cy="52" r="33" fill="#ffc62e"/><path d="M22 34h56l5 12H17zM17 60h66l-6 12H23z" fill="#1d1810"/><circle cx="38" cy="53" r="6" fill="#fff"/><circle cx="62" cy="53" r="6" fill="#fff"/><circle cx="39" cy="54" r="3" fill="#12131c"/><circle cx="61" cy="54" r="3" fill="#12131c"/>`,
+  ],
+  [
+    'rocket',
+    'Rocket',
+    '#141a4a',
+    '#5a7bff',
+    `<path d="M34 66q-16 4-16 22 12-2 20-8zM66 66q16 4 16 22-12-2-20-8z" fill="#ff5c5c"/><path d="M50 4q22 22 20 56l-8 14H38l-8-14Q28 26 50 4z" fill="#eef2f9"/><path d="M50 4q10 10 15 24H35Q40 14 50 4z" fill="#ff5c5c"/><circle cx="50" cy="44" r="9" fill="#2f6fff"/><circle cx="50" cy="44" r="5.500" fill="#9fd4ff"/><path d="M42 76h16l-8 20z" fill="#ffb347"/>`,
+  ],
+  [
+    'ufo',
+    'Saucer',
+    '#120c34',
+    '#3ee6b0',
+    `<path d="M36 58l-14 34h56L64 58z" fill="#b8ffe0" opacity=".45"/><path d="M30 44q0-24 20-24t20 24z" fill="#a8e6ff"/><circle cx="50" cy="36" r="7" fill="#58d66b"/><circle cx="47" cy="35" r="1.800" fill="#12131c"/><circle cx="53" cy="35" r="1.800" fill="#12131c"/><ellipse cx="50" cy="50" rx="42" ry="13" fill="#9aa7bd"/><ellipse cx="50" cy="46" rx="30" ry="7" fill="#c9d3e3"/><circle cx="22" cy="52" r="3.500" fill="#ffd84d"/><circle cx="41" cy="57" r="3.500" fill="#ff5c93"/><circle cx="59" cy="57" r="3.500" fill="#ffd84d"/><circle cx="78" cy="52" r="3.500" fill="#ff5c93"/>`,
+  ],
+  [
+    'heart',
+    'Extra Life',
+    '#4a0d2c',
+    '#ff7ab0',
+    `<path d="M14 20h12v-8h16v8h16v-8h16v8h12v28H74v12H62v12H50v12-12H38V60H26V48H14z" fill="#1c0813"/><path d="M20 24h10v-6h10v8h20v-8h10v6h10v20H70v12H58v12H42V56H30V44H20z" fill="#ff3d5e"/><rect x="28" y="26" width="10" height="8" fill="#ffd0da"/>`,
+  ],
 ];
 export const avatars = A.map(([id, name, a, b]) => ({ id, name, a, b }));
 const AV = Object.fromEntries(A.map(x => [x[0], x]));
@@ -561,6 +768,12 @@ export const shapes = [
   ['hexagon', 'Hexagon'],
   ['shield', 'Shield'],
   ['ticket', 'Ticket'],
+  ['diamond', 'Diamond'],
+  ['octagon', 'Octagon'],
+  ['star', 'Star'],
+  ['leaf', 'Leaf'],
+  ['arch', 'Arch'],
+  ['pebble', 'Pebble'],
 ].map(([id, name]) => ({ id, name }));
 export const frames = [
   ['none', 'None', 0],
@@ -577,6 +790,14 @@ export const frames = [
   ['void', 'Void', 250],
   ['prism', 'Prism', 500],
   ['eternal', 'Eternal', 1000],
+  ['double', 'Double Ring', 0],
+  ['stripe', 'Candy Stripe', 0],
+  ['sakura', 'Sakura', 15],
+  ['ocean', 'Tidal', 35],
+  ['toxic', 'Toxic', 60],
+  ['laser', 'Laser', 90],
+  ['galaxy', 'Galaxy', 200],
+  ['ruby', 'Ruby', 350],
 ].map(([id, name, lvl]) => ({ id, name, lvl }));
 export const nameStyles = [
   ['plain', 'Plain'],
@@ -591,6 +812,14 @@ export const nameStyles = [
   ['rainbow', 'Rainbow'],
   ['shimmer', 'Shimmer'],
   ['glitch', 'Glitch'],
+  ['neon', 'Neon'],
+  ['retro', 'Retro Shadow'],
+  ['ocean', 'Ocean'],
+  ['sunset', 'Sunset'],
+  ['toxic', 'Toxic'],
+  ['wide', 'Wide Caps'],
+  ['marker', 'Marker'],
+  ['pill', 'Name Plate'],
 ].map(([id, name]) => ({ id, name }));
 export const titles = [
   ['none', 'No title', 0],
@@ -609,12 +838,120 @@ export const titles = [
   ['ascended', 'Ascended', 2500],
   ['titan', 'Titan', 5000],
   ['eternal', 'The Eternal', 9999],
+  ['casual', 'Casual Player', 0],
+  ['couch', 'Couch Champion', 0],
+  ['coop', 'Co-op Buddy', 0],
+  ['explorer', 'World Explorer', 15],
+  ['speed', 'Speedrunner', 40],
+  ['boss', 'Boss Hunter', 60],
+  ['loot', 'Loot Goblin', 125],
+  ['archivist', 'Archivist', 250],
 ].map(([id, name, lvl]) => ({ id, name, lvl }));
 export const layouts = [
   ['classic', 'Classic'],
   ['center', 'Centered'],
   ['compact', 'Compact'],
+  ['mirror', 'Mirrored'],
+  ['banner', 'Banner'],
 ].map(([id, name]) => ({ id, name }));
+export const panels = [
+  ['soft', 'Soft'],
+  ['flat', 'Flat'],
+  ['outline', 'Outline'],
+  ['tint', 'Tinted'],
+  ['glow', 'Glow'],
+  ['raised', 'Raised'],
+  ['line', 'Top Line'],
+].map(([id, name]) => ({ id, name }));
+export const avatarSizes = [
+  ['small', 'Small'],
+  ['normal', 'Normal'],
+  ['large', 'Large'],
+].map(([id, name]) => ({ id, name }));
+export const nameSizes = [
+  ['small', 'Small'],
+  ['normal', 'Normal'],
+  ['large', 'Large'],
+  ['huge', 'Huge'],
+].map(([id, name]) => ({ id, name }));
+export const columns = [
+  ['one', 'One'],
+  ['two', 'Two'],
+  ['three', 'Three'],
+].map(([id, name]) => ({ id, name }));
+// Ready-made looks: colors, background and style that go together.
+export const looks = [
+  [
+    'classic',
+    'Gaming Center',
+    { accent: 'tide', base: 'midnight', background: 'deepsea', effect: 'none', nameStyle: 'plain', panel: 'soft', font: 'sora' },
+  ],
+  [
+    'neon',
+    'Neon Rain',
+    { accent: 'vapor', base: 'indigo', background: 'neonrain', effect: 'none', nameStyle: 'neon', panel: 'glow', font: 'exo' },
+  ],
+  [
+    'sakura',
+    'Sakura',
+    { accent: 'rose', base: 'wine', background: 'sakura', effect: 'none', nameStyle: 'gradient', panel: 'tint', font: 'nunito' },
+  ],
+  [
+    'arctic',
+    'Arctic',
+    { accent: 'steamy', base: 'steel', background: 'tundra', effect: 'snow', nameStyle: 'ice', panel: 'soft', font: 'space' },
+  ],
+  [
+    'inferno',
+    'Inferno',
+    { accent: 'ember', base: 'oxblood', background: 'volcano', effect: 'embers', nameStyle: 'fire', panel: 'line', font: 'narrow' },
+  ],
+  [
+    'terminal',
+    'Terminal',
+    { accent: 'matrix', base: 'oled', background: 'matrix', effect: 'none', nameStyle: 'accent', panel: 'outline', font: 'mono' },
+  ],
+  [
+    'cosmos',
+    'Cosmos',
+    { accent: 'galaxy', base: 'indigo', background: 'galaxy', effect: 'stars', nameStyle: 'shimmer', panel: 'glow', font: 'space' },
+  ],
+  [
+    'woodland',
+    'Woodland',
+    { accent: 'forest', base: 'forest', background: 'fireflies', effect: 'fireflies', nameStyle: 'plain', panel: 'soft', font: 'nunito' },
+  ],
+  [
+    'royalty',
+    'Royalty',
+    { accent: 'gold', base: 'plum', background: 'royal', effect: 'none', nameStyle: 'gold', panel: 'line', font: 'serif' },
+  ],
+  [
+    'arcade',
+    'Arcade',
+    { accent: 'cyber', base: 'indigo', background: 'arcade', effect: 'confetti', nameStyle: 'retro', panel: 'raised', font: 'space' },
+  ],
+  [
+    'lagoon',
+    'Lagoon',
+    { accent: 'ocean', base: 'teal', background: 'oceanfloor', effect: 'bubbles', nameStyle: 'ocean', panel: 'tint', font: 'sora' },
+  ],
+  [
+    'desert',
+    'Desert',
+    { accent: 'sunset', base: 'dune', background: 'horizon', effect: 'none', nameStyle: 'sunset', panel: 'flat', font: 'narrow' },
+  ],
+  [
+    'notebook',
+    'Notebook',
+    { accent: 'cobalt', base: 'graphite', background: 'paper', effect: 'none', nameStyle: 'marker', panel: 'raised', font: 'hand' },
+  ],
+  [
+    'heart',
+    'Heartbeat',
+    { accent: 'cherry', base: 'wine', background: 'valentine', effect: 'hearts', nameStyle: 'glow', panel: 'soft', font: 'nunito' },
+  ],
+].map(([id, name, set]) => ({ id, name, set }));
 export const creatorStyles = [
   ['forge', 'Forge'],
   ['holo', 'Hologram'],

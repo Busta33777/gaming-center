@@ -2,6 +2,7 @@
 // Never opens the launcher's auth folder.
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { execFile } = require('child_process');
 
 const V2 = path.join(process.env.LOCALAPPDATA || '', 'com.epicgames.eglv2');
@@ -133,6 +134,16 @@ function scan(saved = {}, root = V2, v1 = V1) {
   }
   const live = acct && json(path.join(acct, 'library-cache.json'));
   let changed = false;
+  if (live) {
+    // Only a scrambled version of the account's number, to recognize the same account on another PC.
+    const who = crypto
+      .createHash('sha256')
+      .update('gaming-center-epic|' + path.basename(acct))
+      .digest('hex')
+      .slice(0, 32);
+    changed = who !== saved.account;
+    saved.account = who;
+  }
   if (live?.items?.length) {
     saved.records = live.items
       .filter(i => i.owned !== false && i.appId?.appName)
@@ -177,7 +188,14 @@ function scan(saved = {}, root = V2, v1 = V1) {
   for (const [app, i] of Object.entries(inst))
     if (!seen.has(app) && i.ns !== 'ue')
       games.push(toGame({ app, ns: i.ns, cat: i.cat }, saved.items[i.cat], i, saved.times[app], last[app]));
-  return { found: !!live || fs.existsSync(root) || fs.existsSync(v1), linked: !!saved.records?.length, games, saved, changed };
+  return {
+    found: !!live || fs.existsSync(root) || fs.existsSync(v1),
+    linked: !!saved.records?.length,
+    account: saved.account || null,
+    games,
+    saved,
+    changed,
+  };
 }
 
 async function launcherPath() {
