@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.11.1",
+    "date": "2026-12-26",
+    "changes": [
+      "The side menu has a new look, with your profile at the very top",
+      "The menu is in small groups, and your installed games are in one list",
+      "Packs to open and badges to craft stand out in the menu"
+    ]
+  },
+  {
     "version": "1.11.0",
     "date": "2026-12-26",
     "changes": [

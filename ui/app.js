@@ -216,16 +216,22 @@ function shell() {
   const inst = games()
     .filter(g => g.installed)
     .sort((a, b) => b.last - a.last);
+  // [page, icon, name, number, whether something is waiting there]
   const nav = [
-    ['home', 'home', 'Home'],
-    ['library', 'lib', 'Library'],
-    ['installed', 'disk', 'Installed', inst.length],
-    ['packs', 'pack', 'Booster packs', sum.totalPacks],
-    ['cards', 'cards', 'Cards & badges', sum.craftable.length],
-    ['achievements', 'cup', 'Achievements'],
-    ['friends', 'user', 'Friends', SF.list.filter(f => f.state !== 'offline').length],
-    ['stats', 'chart', 'Stats'],
-    ['settings', 'gear', 'Settings'],
+    [
+      ['home', 'home', 'Home'],
+      ['library', 'lib', 'Library'],
+    ],
+    [
+      ['packs', 'pack', 'Booster packs', sum.totalPacks, true],
+      ['cards', 'cards', 'Cards & badges', sum.craftable.length, true],
+      ['achievements', 'cup', 'Achievements'],
+    ],
+    [
+      ['friends', 'user', 'Friends', SF.list.filter(f => f.state !== 'offline').length],
+      ['stats', 'chart', 'Stats'],
+      ['settings', 'gear', 'Settings'],
+    ],
   ];
   const cur =
     route.p === 'library' && F.inst === 'yes'
@@ -235,20 +241,23 @@ function shell() {
         : ['visit', 'chat'].includes(route.p)
           ? 'friends'
           : route.p;
-  $('#side').innerHTML = `<button class="brand" data-act="nav" data-p="home">${art.logo(34, 'sl')}<span>Gaming<br>Center</span></button>
-    <div class="nav">${nav.map(([id, i, t, c]) => `<button data-act="nav" data-p="${id}" ${cur === id ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span>${c ? `<em>${c > 9999 ? '9k+' : n0(c)}</em>` : ''}</button>`).join('')}</div>
-    <div class="quick">${
-      inst.length
-        ? `<h3>Ready to play</h3>${inst
-            .slice(0, 12)
-            .map(
-              g =>
-                `<div class="qi ${isRun(g.key) ? 'run' : ''}" data-menu="${esc(g.key)}"><button data-act="game" data-k="${esc(g.key)}">${quickPic(g)}<span>${esc(g.name)}</span></button><button class="qgo ${doing(g)[0]}" data-act="${doing(g)[0]}" data-k="${esc(g.key)}" title="${doing(g)[2]}" aria-label="${doing(g)[2]} ${esc(g.name)}">${ic(doing(g)[1])}</button></div>`,
-            )
-            .join('')}`
-        : ''
-    }</div>
-    <button class="me" data-act="nav" data-p="profile" ${route.p === 'profile' ? 'aria-current="page"' : ''}><span class="mav">${avatar(p, 42)}${NOW[D.me?.state] ? dot(D.me.state) : ''}</span><span class="mt"><b>${esc(p.name)}</b><small>Level ${n0(sum.level)}${NOW[D.me?.state] ? ` · ${NOW[D.me.state]}` : ''}</small>${bar(sum.into, sum.need)}</span></button>`;
+  const item = ([id, i, t, c, hot]) =>
+    `<button data-act="nav" data-p="${id}" ${cur === id ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span>${c ? `<em class="${hot ? 'hot' : ''}">${c > 9999 ? '9k+' : n0(c)}</em>` : ''}</button>`;
+  const now = NOW[D.me?.state],
+    y = $('#side .quick')?.scrollTop || 0;
+  $('#side').innerHTML =
+    `<button class="me" data-act="nav" data-p="profile" title="${n0(sum.into)} of ${n0(sum.need)} XP" ${route.p === 'profile' ? 'aria-current="page"' : ''}><span class="mav">${avatar(p, 46)}${now ? dot(D.me.state) : ''}</span><span class="mt"><b>${esc(p.name)}</b><small>Level ${n0(sum.level)}${now ? ` · ${now}` : ''}</small></span>${bar(sum.into, sum.need)}</button>
+    ${nav.map(l => `<div class="nav">${l.map(item).join('')}</div>`).join('')}
+    <div class="nav inst">${item(['installed', 'disk', 'Installed', inst.length])}</div>
+    <div class="quick">${inst
+      .slice(0, 12)
+      .map(
+        g =>
+          `<div class="qi ${isRun(g.key) ? 'run' : ''}" data-menu="${esc(g.key)}"><button data-act="game" data-k="${esc(g.key)}">${quickPic(g)}<span>${esc(g.name)}</span></button><button class="qgo ${doing(g)[0]}" data-act="${doing(g)[0]}" data-k="${esc(g.key)}" title="${doing(g)[2]}" aria-label="${doing(g)[2]} ${esc(g.name)}">${ic(doing(g)[1])}</button></div>`,
+      )
+      .join('')}</div>
+    <button class="brand" data-act="nav" data-p="home">${art.logo(20, 'sl')}<span>Gaming Center</span></button>`;
+  $('#side .quick').scrollTop = y;
   $('#titlebar').innerHTML = `<button class="tbtn" data-act="back" aria-label="Back" ${hist.length ? '' : 'disabled'}>${ic('back')}</button>
     <button class="find" data-act="palette">${ic('search')}<span>Search ${n0(games().length)} games</span><kbd>Ctrl K</kbd></button>
     <span class="grow"></span>
