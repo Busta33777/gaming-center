@@ -186,7 +186,7 @@ const TIERS = {
 function totals(lib) {
   const g = lib.filter(x => x.kind === 'game' && !x.guest);
   return {
-    collector: g.length,
+    collector: g.filter(x => x.store !== 'own').length, // anything can be added by hand
     veteran: Math.floor(g.reduce((a, x) => a + x.minutes, 0) / 60),
     explorer: g.filter(x => x.minutes >= 30).length,
     perfection: g.filter(x => x.ach && x.ach.got >= x.ach.total).length,
@@ -285,6 +285,9 @@ const blank = () => ({
   peak: {}, // see raise()
   edited: 0, // the last profile change that came from a phone
   sync: {}, // see merge.js
+  known: {}, // games from other services, see others.js
+  played: {}, // the minutes counted for them
+  worlds: {},
 });
 
 module.exports = {

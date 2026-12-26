@@ -91,6 +91,9 @@ function merge(base, mine, theirs) {
     peak: most(m.peak, t.peak),
     edited: Math.max(num(m.edited), num(t.edited)),
     sync: most(m.sync, t.sync),
+    known: fields(b.known, m.known, t.known),
+    played: adds(b.played, m.played, t.played),
+    worlds: most(m.worlds, t.worlds),
   };
   // Anything a newer version of the app added is passed on untouched.
   for (const [k, v] of Object.entries(fields(b, m, t))) if (!(k in out) && !LOCAL.includes(k)) out[k] = v;
@@ -99,7 +102,7 @@ function merge(base, mine, theirs) {
 
 // The first time a PC with its own progress signs in to an account that already has some. Both were earned from the same games, so
 // they aren't added up: whichever got further is used, and only notes, looks and collections are filled in from the other one.
-const EARNED = ['xp', 'gems', 'opened', 'bonus', 'cards', 'foils', 'seen', 'badges', 'totals', 'daily', 'paidLevel'];
+const EARNED = ['xp', 'gems', 'opened', 'bonus', 'cards', 'foils', 'seen', 'badges', 'totals', 'daily', 'paidLevel', 'played', 'worlds'];
 const further = (a, b) => num(a.xp) - num(b.xp) || num(a.gems) - num(b.gems);
 function join(here, online) {
   const [win, other] = further(here, online) > 0 ? [here, online] : [online, here];

@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.10.0",
+    "date": "2026-12-26",
+    "changes": [
+      "More game services: EA app, Battle.net, Xbox, Ubisoft Connect, GOG, Rockstar, Riot, Amazon Games and Roblox. Installed games show up by themselves",
+      "Minecraft Java and Bedrock as two separate games. Time already played in your Java worlds and CurseForge modpacks counts",
+      "Add any other game yourself with the new button in your library",
+      "Playtime for these games is counted while you play, and earns booster packs and levels too",
+      "Every service has its own row in Settings, where you can open it, get it or turn it off",
+      "Pick a service in your library to see only its games"
+    ]
+  },
+  {
     "version": "1.9.0",
     "date": "2026-12-26",
     "changes": [

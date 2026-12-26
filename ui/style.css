@@ -866,6 +866,39 @@ kbd {
 .st.epic {
   background: #33343ae8;
 }
+.st.ea {
+  background: #a3262be8;
+}
+.st.bnet {
+  background: #1257a8e8;
+}
+.st.mc {
+  background: #3c6b24e8;
+}
+.st.xbox {
+  background: #0f6b0fe8;
+}
+.st.ubi {
+  background: #2d4bb3e8;
+}
+.st.gog {
+  background: #6b2f93e8;
+}
+.st.rgl {
+  background: #7a5200e8;
+}
+.st.riot {
+  background: #a61f33e8;
+}
+.st.amazon {
+  background: #1f5f6be8;
+}
+.st.roblox {
+  background: #474d57e8;
+}
+.st.own {
+  background: #4a4470e8;
+}
 .pk .ic,
 .fv .ic {
   width: 12px;
@@ -1097,7 +1130,16 @@ input[type='range'] {
 }
 
 /* game page */
+.qp.no {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  background: linear-gradient(160deg, hsl(var(--h) 45% 36%), hsl(calc(var(--h) + 40) 50% 20%));
+}
 .gh {
+  background: linear-gradient(160deg, hsl(var(--h) 45% 30%), hsl(calc(var(--h) + 40) 50% 14%));
   height: clamp(260px, 42vh, 420px);
 }
 .panel.gbar {

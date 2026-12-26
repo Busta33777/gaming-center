@@ -1,6 +1,6 @@
 # Gaming Center
 
-Your Steam and Epic games in one library, with levels, booster packs and a profile you can customize. For Windows.
+Your games from Steam, Epic, the EA app, Battle.net, Minecraft and more in one library, with levels, booster packs and a profile you can customize. For Windows.
 
 **[Download Gaming Center](https://github.com/Busta33777/gaming-center/releases/latest/download/Gaming-Center.exe)**
 
@@ -28,10 +28,14 @@ You don't have to take anyone's word for it. All of the app's code is on this pa
 **What it reads on your PC**
 
 - Steam's and Epic's own files, to find your games, playtime and achievements, and which Steam account is signed in
+- Windows' list of installed programs, and files from the EA app, Battle.net, Xbox, Ubisoft Connect, GOG, Rockstar, Riot, Amazon Games and Roblox, to find installed games. It never opens their sign-in files
+- The time played in your Minecraft Java worlds and CurseForge modpacks
 - Which games are running, so it can show Stop and your status
 - How long the mouse and keyboard have been idle, only to show you as Away
 
-For some of this it runs two tools that come with Windows: `reg.exe` to look up where Steam and Epic are and who is signed in, and PowerShell to see which game is running and to close it when you press Stop. You can read those commands in [`main/steam.js`](main/steam.js) and [`main/procs.js`](main/procs.js).
+For some of this it runs two tools that come with Windows: `reg.exe` to look up which launchers and games are installed and who is signed in to Steam, and PowerShell to see which game is running and to close it when you press Stop. You can read those commands in [`main/steam.js`](main/steam.js), [`main/others.js`](main/others.js) and [`main/procs.js`](main/procs.js).
+
+Only Steam and Epic share playtime. For the other services Gaming Center counts it while a game runs, by looking for programs in that game's own folder.
 
 **What it saves on your PC**
 
@@ -42,13 +46,13 @@ For some of this it runs two tools that come with Windows: `reg.exe` to look up 
 
 **What it connects to**
 
-- Steam: game names and pictures, and your public profile, friends list, status and achievements
+- Steam: game names and pictures, and your public profile, friends list, status and achievements. Games from other services are looked up in its store by name, to find a picture
 - Steam Chat: only when you open it. It is Steam's own web page shown in a panel, so what you type goes straight to Steam
 - Epic: the list of free games and game pictures
 - GitHub: to check for updates and download them when you click Update
 - Gaming Center's own online service: for your account, visiting friends and your phone, as described below
 
-It never asks for your Steam or Epic password. You only sign in on Steam's own pages, which the app doesn't read. It has no ads and no tracking.
+It never asks for your password for Steam, Epic or any other game service. You only sign in on Steam's own pages, which the app doesn't read. It has no ads and no tracking.
 
 **What your account keeps online**
 
@@ -56,7 +60,7 @@ It never asks for your Steam or Epic password. You only sign in on Steam's own p
 - Your password only as a salted hash. Your PC scrambles it first, in a way that is slow on purpose, so the password itself is never sent. The same goes for your recovery code
 - Which Steam account you linked. You prove it on Steam's own page in your browser, and the app never sees your Steam password
 - A scrambled version of your Epic Games account number, to recognize the same account on another PC. The app gets it from the Epic Games Launcher's files and never asks you to sign in to Epic
-- One copy of your progress: XP, gems, cards, badges, profile with your own pictures, notes, ratings, collections and settings. Only your own signed-in PCs can get it
+- One copy of your progress: XP, gems, cards, badges, profile with your own pictures, notes, ratings, collections and settings, and the names and playtime of games from other services. Only your own signed-in PCs can get it
 - To stop password guessing, a scrambled version of the internet address that tries to sign in, for two days at most
 
 If you forget your password, your recovery code or your linked Steam account gets you back in. Deleting your account in Settings deletes all of this right away, and so do two years without using it. You can read exactly how it works in [`main/account.js`](main/account.js), [`main/merge.js`](main/merge.js) and [`server/account.js`](server/account.js).
@@ -89,14 +93,14 @@ Disconnecting in Settings deletes the copy, and so does disconnecting your last 
 
 | Folder | What's in it |
 | --- | --- |
-| `main/` | The part that talks to Windows, Steam and Epic |
+| `main/` | The part that talks to Windows and the game services |
 | `ui/` | Everything you see: pages, styles, artwork and fonts |
 | `phone/` | The iPhone app |
 | `server/` | The small online service that keeps accounts, shared profiles and the copy for your phone |
 | `tools/` | The scripts that sign a new version and put the phone app together |
 | `build/` | The app's icon and logo |
 
-Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, [`main/account.js`](main/account.js) signs you in and keeps your PCs the same, [`main/share.js`](main/share.js) sends and gets profiles, [`main/chat.js`](main/chat.js) shows Steam Chat, [`ui/edit.js`](ui/edit.js) is the profile editor on both your PC and phone, and [`main/main.js`](main/main.js) ties it all together.
+Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/others.js`](main/others.js) finds those from every other service, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, [`main/account.js`](main/account.js) signs you in and keeps your PCs the same, [`main/share.js`](main/share.js) sends and gets profiles, [`main/chat.js`](main/chat.js) shows Steam Chat, [`ui/edit.js`](ui/edit.js) is the profile editor on both your PC and phone, and [`main/main.js`](main/main.js) ties it all together.
 
 ## Build it yourself
 
@@ -131,4 +135,4 @@ Gaming Center is free software under the [GNU General Public License, version 3]
 
 The fonts in `ui/fonts` have their own license, the SIL Open Font License, included next to them.
 
-Not affiliated with Valve, Epic Games or Apple. Game names and pictures belong to their owners.
+Not affiliated with Valve, Epic Games, Apple or any other game service. Game names and pictures belong to their owners.

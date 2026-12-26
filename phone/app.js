@@ -29,6 +29,9 @@ import {
   isLight,
   lookClass,
   faceSize,
+  STORES,
+  storeOf,
+  storesIn,
 } from './look.js';
 import { TABS as PARTS, editBody, picked, looked, lookAny, moved, shown } from './edit.js';
 
@@ -209,7 +212,7 @@ const most = () =>
     .sort((a, b) => b.minutes - a.minutes);
 const cap = g => `<div class="cap" style="--h:${hue(g.name)}"><b>${esc(g.name)}</b>${pic([...g.art.cap, ...g.art.head])}</div>`;
 const thumb = g => `<span class="lc">${pic([...g.art.head, ...g.art.cap])}</span>`;
-const store = g => (g.store === 'steam' ? 'Steam' : 'Epic Games');
+const store = g => storeOf(g)[1];
 const dot = s => `<i class="sd s-${s === 'in-game' ? 'game' : s}" aria-hidden="true"></i>`;
 const pct = a => Math.floor((a.got / a.total) * 100);
 const face = f =>
@@ -345,15 +348,12 @@ const lists = {
       ...Object.entries(STATUS).filter(([v]) => has(v)),
       ...D.collections.map((c, i) => ['c:' + i, c.name]),
     ];
-    const n = s => games().filter(g => g.store === s).length;
+    const from = storesIn(games());
+    if (U.store !== 'all' && !from.some(([s]) => s === U.store)) U.store = 'all';
     return `<header class="mtop"><h1>Games</h1><span class="gr"></span>${reload()}<button class="btn ico" data-set="view" data-v="${U.view === 'grid' ? 'list' : 'grid'}" aria-label="Show as ${U.view === 'grid' ? 'a list' : 'covers'}">${ic(U.view === 'grid' ? 'list' : 'lib')}</button></header>
       <label class="mfind">${ic('search')}<input type="search" id="gq" placeholder="Search ${n0(games().length)} games" value="${esc(U.q)}" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Search your games"></label>
-      ${seg('store', U.store, [
-        ['all', 'All'],
-        ['steam', `Steam ${n0(n('steam'))}`],
-        ['epic', `Epic ${n0(n('epic'))}`],
-      ])}
-      <div class="mpick"><label><span class="vh">Show</span><select data-sel="only">${opts.map(([v, t]) => `<option value="${esc(v)}" ${U.only === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label><label><span class="vh">Sort by</span><select data-sel="sort">${Object.entries(
+      ${from.length < 3 ? seg('store', U.store, [['all', 'All'], ...from.map(([s, c]) => [s, `${STORES[s][0]} ${n0(c)}`])]) : ''}
+      <div class="mpick">${from.length < 3 ? '' : `<label><span class="vh">Service</span><select data-sel="store"><option value="all">All services</option>${from.map(([s, c]) => `<option value="${s}" ${U.store === s ? 'selected' : ''}>${STORES[s][0]} (${n0(c)})</option>`).join('')}</select></label>`}<label><span class="vh">Show</span><select data-sel="only">${opts.map(([v, t]) => `<option value="${esc(v)}" ${U.only === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label><label><span class="vh">Sort by</span><select data-sel="sort">${Object.entries(
         SORTS,
       )
         .map(([v, t]) => `<option value="${v}" ${U.sort === v ? 'selected' : ''}>${t}</option>`)
@@ -374,7 +374,7 @@ const lists = {
         ['close', 'Closest to 100%'],
         ['last', 'Last played'],
         ['done', 'Finished'],
-      ])}<div id="alist">${awardsList()}</div><p class="msync">Epic Games doesn’t share achievements with other apps.</p>`;
+      ])}<div id="alist">${awardsList()}</div><p class="msync">Only Steam shares achievements with other apps.</p>`;
   },
   me() {
     const row = (k, i, t, d) => `<a class="mline mgo" ${link(k)}>${ic(i)}<span class="gr"><b>${t}</b><small>${d}</small></span></a>`;
@@ -509,7 +509,7 @@ function person(c) {
 // ---- pages: the right side of the fold ----
 const open = {}; // hidden achievements the player asked to see
 function achRows(g) {
-  if (g.store !== 'steam') return '<p class="mut">Epic Games doesn’t share achievements with other apps.</p>';
+  if (g.store !== 'steam') return '<p class="mut">Only Steam shares achievements with other apps.</p>';
   if (!g.ach) return '<p class="mut">This game has no achievements on Steam, or your PC hasn’t checked it yet.</p>';
   if (!A) {
     getAch();
@@ -750,7 +750,10 @@ const pages = {
       total = l.reduce((a, g) => a + g.minutes, 0),
       of = s => games().filter(g => g.store === s),
       mins = s => of(s).reduce((a, g) => a + g.minutes, 0),
-      top = l.slice(0, 10);
+      top = l.slice(0, 10),
+      from = storesIn(games())
+        .map(([s]) => s)
+        .sort((a, b) => mins(b) - mins(a));
     const chart = (rows, big) =>
       `<div class="mbars">${rows.map(([n, v, h, note]) => `<${h ? `a ${h}` : 'div'}><span>${esc(n)}</span><b>${note}</b><i><i style="width:${big ? Math.max(1, (v / big) * 100) : 0}%"></i></i></${h ? 'a' : 'div'}>`).join('')}</div>`;
     const never = games().filter(g => !g.minutes).length;
@@ -758,13 +761,10 @@ const pages = {
       'Playtime stats',
       `<h1 class="mh">Playtime stats</h1><div class="mnums"><div><b>${n0(total / 60)}</b><small>hours</small></div><div><b>${n0(l.length)}</b><small>games played</small></div><div><b>${n0(never)}</b><small>never played</small></div></div>
       ${box(
-        'Steam and Epic',
+        'By service',
         chart(
-          [
-            ['Steam', mins('steam'), '', `${n0(mins('steam') / 60)} h in ${plural(of('steam').length, 'game')}`],
-            ['Epic Games', mins('epic'), '', `${n0(mins('epic') / 60)} h in ${plural(of('epic').length, 'game')}`],
-          ],
-          Math.max(mins('steam'), mins('epic')),
+          from.map(s => [STORES[s][1], mins(s), '', `${n0(mins(s) / 60)} h in ${plural(of(s).length, 'game')}`]),
+          Math.max(...from.map(mins)),
         ),
       )}${box(
         'Most played',
@@ -801,7 +801,7 @@ const pages = {
             .join('')}</div><p class="mut">Automatic follows this iPhone, sunset schedule included. Your PC has its own setting.</p>`,
     )}${box('Connection', `<p class="mut">Connected to your PC’s Gaming Center ${esc(D.app)}. New playtime, achievements and cards arrive while the PC app is open. Friends come straight from Steam, so they work even when your PC is off.</p><p class="mut">Last change from your PC: ${when(at)}.</p>`)}
     ${box('Privacy', '<p class="mut">Only your own connected phones can open this copy of your library. They can change your profile, and nothing else on your PC. A change waits online until your PC has saved it.</p>')}
-    <button class="btn mout" data-act="leave">Disconnect this phone</button><p class="msync">Not affiliated with Valve, Epic Games or Apple.</p>`,
+    <button class="btn mout" data-act="leave">Disconnect this phone</button><p class="msync">Not affiliated with Valve, Epic Games, Apple or any other game service.</p>`,
   ],
 };
 async function visit(id) {

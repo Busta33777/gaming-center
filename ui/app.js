@@ -27,6 +27,9 @@ import {
   setLight,
   lookClass,
   faceSize,
+  STORES,
+  storeOf,
+  storesIn,
 } from './look.js';
 import * as gate from './gate.js';
 import { TABS, editBody, picked, looked, lookAny, moved, shown } from './edit.js';
@@ -113,8 +116,14 @@ const scene = (p, o = {}) => {
 // ---- shared pieces ----
 const card = (k, slot, o) => (G[k] ? cardOf(G[k], slot, o) : '');
 const cap = g => `<div class="cap" style="--h:${hue(g.name)}"><b>${esc(g.name)}</b>${pic([...g.art.cap, ...g.art.head])}</div>`;
-const storeTag = g =>
-  `<span class="st ${g.store}" title="${g.store === 'steam' ? 'Steam' : 'Epic Games'}">${g.store === 'steam' ? 'Steam' : 'Epic'}</span>`;
+// A game without a picture gets its first letter.
+const quickPic = g => {
+  const l = [...g.art.icon, ...g.art.cap];
+  return l.length
+    ? `<span class="qp">${pic(l)}</span>`
+    : `<span class="qp no" style="--h:${hue(g.name)}">${esc([...g.name][0] || '?').toUpperCase()}</span>`;
+};
+const storeTag = g => `<span class="st ${esc(g.store)}" title="${storeOf(g)[1]}">${storeOf(g)[0]}</span>`;
 function tile(g) {
   const m = meta(g.key),
     pk = sum.packs[g.key];
@@ -229,7 +238,7 @@ function shell() {
             .slice(0, 12)
             .map(
               g =>
-                `<div class="qi ${isRun(g.key) ? 'run' : ''}" data-menu="${esc(g.key)}"><button data-act="game" data-k="${esc(g.key)}"><span class="qp">${pic([...g.art.icon, ...g.art.cap])}</span><span>${esc(g.name)}</span></button><button class="qgo ${doing(g)[0]}" data-act="${doing(g)[0]}" data-k="${esc(g.key)}" title="${doing(g)[2]}" aria-label="${doing(g)[2]} ${esc(g.name)}">${ic(doing(g)[1])}</button></div>`,
+                `<div class="qi ${isRun(g.key) ? 'run' : ''}" data-menu="${esc(g.key)}"><button data-act="game" data-k="${esc(g.key)}">${quickPic(g)}<span>${esc(g.name)}</span></button><button class="qgo ${doing(g)[0]}" data-act="${doing(g)[0]}" data-k="${esc(g.key)}" title="${doing(g)[2]}" aria-label="${doing(g)[2]} ${esc(g.name)}">${ic(doing(g)[1])}</button></div>`,
             )
             .join('')}`
         : ''
@@ -852,8 +861,8 @@ const pages = {
     if (!hero)
       return empty(
         'No games found yet',
-        'Install and sign in to Steam or the Epic Games Launcher on this PC, then rescan.',
-        '<button class="btn pri" data-act="refresh">Rescan</button>',
+        'Install and sign in to Steam, the Epic Games Launcher or another game service on this PC, then rescan.',
+        '<button class="btn pri" data-act="refresh">Rescan</button><button class="btn" data-act="addgame">Add a game</button>',
       );
     const inst = g.filter(x => x.installed).sort((a, b) => b.last - a.last);
     const back = g
@@ -882,7 +891,9 @@ const pages = {
       `<div class="seg" role="group">${l.map(([v, t]) => `<button data-act="filter" data-f="${k}" data-v="${v}" aria-pressed="${F[k] === v}">${t}</button>`).join('')}</div>`;
     const sel = (k, name, l) =>
       `<label class="sel"><span class="vh">${name}</span><select data-f="${k}"><option value="">${name}</option>${l.map(([v, t]) => `<option value="${esc(v)}" ${F[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-    return `<div class="ph"><h1>${F.inst === 'yes' ? 'Installed games' : 'Library'}</h1><span id="count"></span></div>
+    const from = storesIn(L);
+    if (F.store !== 'all' && !from.some(([s]) => s === F.store)) F.store = 'all';
+    return `<div class="ph"><h1>${F.inst === 'yes' ? 'Installed games' : 'Library'}</h1><span id="count"></span><span class="grow"></span><button class="btn" data-act="addgame">Add a game</button></div>
     <div class="tools">
       <label class="inp">${ic('search')}<input id="q" type="search" placeholder="Filter by name" value="${esc(F.q)}" aria-label="Filter by name"></label>
       ${seg('inst', [
@@ -890,11 +901,11 @@ const pages = {
         ['yes', `Installed ${n0(all.filter(g => g.installed).length)}`],
         ['no', 'Not installed'],
       ])}
-      ${seg('store', [
-        ['all', 'Both stores'],
-        ['steam', 'Steam'],
-        ['epic', 'Epic'],
-      ])}
+      ${
+        from.length < 4
+          ? seg('store', [['all', 'All services'], ...from.map(([s]) => [s, STORES[s][0]])])
+          : `<label class="sel"><span class="vh">Service</span><select data-f="store"><option value="all">All services</option>${from.map(([s, n]) => `<option value="${s}" ${F.store === s ? 'selected' : ''}>${STORES[s][1]} (${n0(n)})</option>`).join('')}</select></label>`
+      }
       <span class="grow"></span>
       <label class="sel"><span class="vh">Sort by</span><select data-sort>${SORTS.map(([v, t]) => `<option value="${v}" ${set('sort') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <button class="btn ico" data-act="flip" title="Reverse order" aria-label="Reverse order">${ic(isDesc() ? 'down' : 'up')}</button>
@@ -934,10 +945,10 @@ const pages = {
       pk = sum.packs[g.key] || 0;
     const next = g.minutes < 30 ? 30 - g.minutes : 60 - ((g.minutes - 30) % 60);
     const fact = (t, v) => (v ? `<div><dt>${t}</dt><dd>${v}</dd></div>` : '');
-    return `<section class="hero gh">${pic([...g.art.hero, ...g.art.head], 'hbg')}<div class="hs"></div><div class="hc">${g.art.logo.length ? `<div class="hl">${pic(g.art.logo)}</div>` : ''}<h1 class="${g.art.logo.length ? 'vh' : ''}">${esc(g.name)}</h1></div></section>
+    return `<section class="hero gh" style="--h:${hue(g.name)}">${pic([...g.art.hero, ...g.art.head], 'hbg')}<div class="hs"></div><div class="hc">${g.art.logo.length ? `<div class="hl">${pic(g.art.logo)}</div>` : ''}<h1 class="${g.art.logo.length ? 'vh' : ''}">${esc(g.name)}</h1></div></section>
     <div class="gbar panel">${playBtn(g)}<button class="btn ico ${m.fav ? 'lit' : ''}" data-act="fav" data-k="${esc(g.key)}" aria-pressed="${!!m.fav}" aria-label="Favorite" title="Favorite">${ic('heart')}</button><button class="btn ico" data-act="menu" data-k="${esc(g.key)}" aria-label="More actions" title="More actions">${ic('more')}</button>
       <div class="gs"><div><small>Playtime</small><b>${hrs(g.minutes)}</b></div><div><small>Last played</small><b>${ago(g.last)}</b></div>${g.ach ? `<div class="ga"><small>Achievements</small><b>${g.ach.got} of ${g.ach.total}</b>${bar(g.ach.got, g.ach.total)}</div>` : ''}${g.installed && g.size ? `<div><small>On disk</small><b>${size(g.size)}</b></div>` : ''}${g.update ? '<div><small>Update</small><b>Available</b></div>' : ''}</div></div>
-    ${stuck.has(g.key) ? `<section class="panel stuck"><h2>Running, but no window has opened</h2><p class="mut">${g.store === 'steam' ? 'Steam' : 'Epic'} started the game, but it hasn’t put anything on screen. Stop it and press Play again. If that doesn’t help, restart your PC, then check the game’s files.</p><div class="acts"><button class="btn" data-act="go" data-w="verify" data-k="${esc(g.key)}">${ic('check')}Verify game files</button></div></section>` : ''}
+    ${stuck.has(g.key) ? `<section class="panel stuck"><h2>Running, but no window has opened</h2><p class="mut">${storeOf(g)[1]} started the game, but it hasn’t put anything on screen. Stop it and press Play again. If that doesn’t help, restart your PC, then check the game’s files.</p><div class="acts"><button class="btn" data-act="go" data-w="verify" data-k="${esc(g.key)}">${ic('check')}Verify game files</button></div></section>` : ''}
     <div class="two"><div>
       ${
         g.kind === 'game'
@@ -952,7 +963,7 @@ const pages = {
     </div><aside>
       <section class="panel"><h2>Progress</h2><div class="chips">${STATUS.map(([v, t]) => `<button data-act="status" data-k="${esc(g.key)}" data-v="${v}" aria-pressed="${m.status === v}">${t}</button>`).join('')}</div><div class="stars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map(i => `<button data-act="rate" data-k="${esc(g.key)}" data-v="${i}" class="${(m.rating || 0) >= i ? 'on' : ''}" aria-label="${i} out of 5">${ic('star')}</button>`).join('')}</div></section>
       <section class="panel"><div class="rh"><h2>Collections</h2><button class="lnk" data-act="newcoll" data-k="${esc(g.key)}">New</button></div>${S.collections.length ? `<div class="chips">${S.collections.map(x => `<button data-act="incoll" data-k="${esc(g.key)}" data-c="${esc(x.id)}" aria-pressed="${x.games.includes(g.key)}">${esc(x.name)}</button>`).join('')}</div>` : '<p class="mut">Group games however you like.</p>'}</section>
-      <section class="panel"><h2>Details</h2><dl>${fact('Store', g.store === 'steam' ? 'Steam' : 'Epic Games')}${fact('Developer', esc(g.dev))}${fact('Released', g.release && new Date(g.release * 1000).getFullYear())}${fact('Added', g.added && new Date(g.added * 1000).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }))}${fact('Genres', esc(g.genres.join(', ')))}${fact('Steam reviews', g.review && g.review + '% positive')}${fact('Metacritic', g.meta)}${fact('Controller', g.pad && (g.pad === 'full' ? 'Full support' : 'Partial support'))}${fact('Folder', g.dir && `<span class="path">${esc(g.dir)}</span>`)}</dl></section>
+      <section class="panel"><h2>Details</h2><dl>${fact('Service', storeOf(g)[1])}${fact('Developer', esc(g.dev))}${fact('Released', g.release && new Date(g.release * 1000).getFullYear())}${fact('Added', g.added && new Date(g.added * 1000).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }))}${fact('Genres', esc(g.genres.join(', ')))}${fact('Steam reviews', g.review && g.review + '% positive')}${fact('Metacritic', g.meta)}${fact('Controller', g.pad && (g.pad === 'full' ? 'Full support' : 'Partial support'))}${fact('Folder', g.dir && `<span class="path">${esc(g.dir)}</span>`)}</dl></section>
     </aside></div>`;
   },
   packs() {
@@ -1033,7 +1044,10 @@ const pages = {
       [
         'Games owned',
         n0(g.length),
-        `${n0(g.filter(x => x.store === 'steam').length)} Steam, ${n0(g.filter(x => x.store === 'epic').length)} Epic`,
+        storesIn(g)
+          .slice(0, 3)
+          .map(([s, n]) => `${n0(n)} ${STORES[s][0]}`)
+          .join(', '),
       ],
       ['Never played', n0(g.length - pl.length), `${Math.round(((g.length - pl.length) / (g.length || 1)) * 100)}% of the library`],
       ['On disk', size(disk) || '0 GB', plural(L.filter(x => x.installed).length, 'install')],
@@ -1055,12 +1069,15 @@ const pages = {
         .slice(0, 10)
         .map(([a, b]) => [a, b / 60, 'h']),
     )}
-    ${chart('Hours by store', '', [
-      ['Steam', st('steam') / 60, 'h'],
-      ['Epic Games', st('epic') / 60, 'h'],
-    ])}${chart(
+    ${chart(
+      'Hours by service',
+      '',
+      storesIn(pl)
+        .map(([s]) => [STORES[s][1], st(s) / 60, 'h'])
+        .sort((a, b) => b[1] - a[1]),
+    )}${chart(
       'Steam games by release year',
-      'Epic does not share release dates',
+      'The other services don’t share release dates',
       Object.entries(yr)
         .sort((a, b) => a[0] - b[0])
         .map(([y, c]) => [`${y} to ${String(+y + 4).slice(2)}`, c, c === 1 ? 'game' : 'games']),
@@ -1075,11 +1092,13 @@ const pages = {
     const c = s => L.filter(g => g.store === s && g.kind === 'game').length;
     return `<div class="ph"><h1>Settings</h1></div><div class="two even"><div>
       ${gate.section()}
-      <section class="panel"><div class="rh"><h2>Libraries</h2><button class="btn" data-act="refresh">${ic('refresh')}Rescan</button></div>
+      <section class="panel"><div class="rh"><h2>Game services</h2><button class="btn" data-act="refresh">${ic('refresh')}Rescan</button></div>
         <div class="lk"><span class="st steam">Steam</span><span>${st.found ? `${n0(c('steam'))} games${st.name ? `, signed in as ${esc(st.name)}` : ''}` : 'Steam was not found on this PC'}</span></div>
         <div class="lk"><span class="st epic">Epic</span><span>${ep.linked ? `${n0(c('epic'))} games` : ep.found ? 'Open the Epic Games Launcher once and sign in, then rescan' : 'The Epic Games Launcher was not found on this PC'}</span></div>
         ${st.unnamed ? `<p class="mut">${plural(st.unnamed, 'played Steam title')} no longer ${st.unnamed === 1 ? 'has' : 'have'} a public name (usually test builds or delisted games) and ${st.unnamed === 1 ? 'is' : 'are'} left out.</p>` : ''}
-        <p class="mut">Both libraries are read from files the launchers keep on this PC. Gaming Center never asks for your Steam or Epic password.</p></section>
+        ${services()}
+        <p class="mut">Your games are read from files the launchers keep on this PC. Gaming Center never asks for their passwords. Only Steam and Epic share playtime, so for the others it counts while you play.</p>
+        <div class="acts"><button class="btn" data-act="addgame">Add a game yourself</button></div></section>
       <section class="panel"><h2>Appearance</h2><div class="modes" role="group" aria-label="Appearance">${[
         ['auto', 'Automatic'],
         ['light', 'Light'],
@@ -1094,11 +1113,33 @@ const pages = {
       ${SH.state === 'off' ? '' : `<section class="panel"><h2>iPhone app</h2><div id="phset">${phoneSet()}</div></section>`}
       <section class="panel"><h2>Backup</h2><p class="mut">Saves your profile, cards, badges, notes and collections to one file.</p><div class="acts"><button class="btn" data-act="backup">Save a backup</button><button class="btn" data-act="restore">Restore</button></div></section>
       <section class="panel"><h2>Hidden games</h2>${hid.length ? hid.map(g => `<div class="lk"><span class="gr">${esc(g.name)}</span><button class="lnk" data-act="hide" data-k="${esc(g.key)}">Show again</button></div>`).join('') : '<p class="mut">Nothing hidden. Right-click any game to hide it.</p>'}</section>
-      <section class="panel about">${art.logo(56, 'ab')}<div><b>Gaming Center ${esc(D.version)}</b><p class="mut">A personal launcher. Not affiliated with Valve or Epic Games.</p><p class="mut" id="updt" role="status">${updText()}</p><div id="updb">${updAct()}</div></div></section></div></div>
+      <section class="panel about">${art.logo(56, 'ab')}<div><b>Gaming Center ${esc(D.version)}</b><p class="mut">A personal launcher. Not affiliated with Valve, Epic Games or any other game service.</p><p class="mut" id="updt" role="status">${updText()}</p><div id="updb">${updAct()}</div></div></section></div></div>
       <section class="panel wide"><h2>Opening animation</h2>${tg('intro', 'Play when the app starts', 'Click or press a key to skip it')}<p class="mut">Pick one to use it and see it play.</p><div class="ipicks" id="ipicks">${introPicks()}</div></section>
       <section class="panel clog" id="clog" tabindex="-1"><h2>Change log</h2>${changeLog()}</section>`;
   },
 };
+const offNow = () =>
+  String(set('noServices') || '')
+    .split(',')
+    .filter(Boolean);
+function services() {
+  const off = offNow();
+  return (D.lib.services || [])
+    .map(({ id, found }) => {
+      const l = L.filter(g => g.store === id),
+        [tag, name] = STORES[id],
+        no = off.includes(id);
+      const note = no
+        ? 'Turned off'
+        : l.length
+          ? `${plural(l.length, 'game')}${found ? '' : ', none on this PC'}`
+          : found
+            ? 'Found, but no games are installed'
+            : 'Not found on this PC';
+      return `<div class="lk"><span class="st ${id}">${tag}</span><span class="gr">${note}</span>${no ? '' : `<button class="lnk" data-act="svc" data-v="${id}" aria-label="${found ? 'Open' : 'Get'} ${name}">${found ? 'Open' : 'Get it'}</button>`}${found || l.length || no ? `<button class="lnk" data-act="svcoff" data-v="${id}" aria-label="Turn ${no ? 'on' : 'off'} ${name}">Turn ${no ? 'on' : 'off'}</button>` : ''}</div>`;
+    })
+    .join('');
+}
 const empty = (t, d, a) => `<div class="empty">${art.logo(72, 'em')}<h2>${t}</h2><p class="mut">${d}</p>${a}</div>`;
 const playBtn = g =>
   isRun(g.key)
@@ -1592,7 +1633,7 @@ function menu(k, x, y) {
   const it = (a, i, t, d = '') => `<button data-act="${a}" data-k="${esc(k)}" ${d}>${ic(i)}${t}</button>`;
   const e = document.createElement('div');
   e.className = 'menu';
-  e.innerHTML = `<b>${esc(g.name)}</b>${isRun(k) ? it('stop', 'stop', 'Force stop') : g.installed ? it('play', 'play', 'Play') : it('install', 'disk', 'Install')}${it('fav', 'heart', m.fav ? 'Remove from favorites' : 'Add to favorites')}${it('go', 'shop', 'Store page', 'data-w="store"')}${g.dir ? it('go', 'folder', 'Open install folder', 'data-w="folder"') : ''}${g.installed ? it('go', 'check', 'Verify game files', 'data-w="verify"') + it('go', 'trash', `Uninstall in ${g.store === 'steam' ? 'Steam' : 'Epic'}`, 'data-w="uninstall"') : ''}${it('hide', 'eye', m.hidden ? 'Show in library' : 'Hide from library')}`;
+  e.innerHTML = `<b>${esc(g.name)}</b>${isRun(k) ? it('stop', 'stop', 'Force stop') : g.installed ? it('play', 'play', 'Play') : it('install', 'disk', g.store === 'own' ? 'Find on this PC' : 'Install')}${it('fav', 'heart', m.fav ? 'Remove from favorites' : 'Add to favorites')}${g.store === 'own' ? it('ownname', 'brush', 'Rename') : it('go', 'shop', 'Store page', 'data-w="store"')}${g.dir ? it('go', 'folder', 'Open install folder', 'data-w="folder"') : ''}${g.installed && ['steam', 'epic'].includes(g.store) ? it('go', 'check', 'Verify game files', 'data-w="verify"') : ''}${g.store === 'own' ? it('ownrem', 'trash', 'Remove from Gaming Center') : g.installed ? it('go', 'trash', `Uninstall in ${['steam', 'epic'].includes(g.store) ? storeOf(g)[0] : 'Windows'}`, 'data-w="uninstall"') : ''}${it('hide', 'eye', m.hidden ? 'Show in library' : 'Hide from library')}`;
   document.body.append(e);
   const r = e.getBoundingClientRect();
   e.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
@@ -1676,7 +1717,7 @@ const saveMeta = async (k, o) => {
   S.meta[k] = { ...meta(k), ...o };
   await gc.call('meta', k, o);
 };
-const store = g => (g.store === 'steam' ? 'Steam' : 'the Epic Games Launcher');
+const store = g => esc(g.via || storeOf(g)[2]);
 const settle = k => {
   clearTimeout(starting.get(k));
   return starting.delete(k);
@@ -1713,12 +1754,14 @@ async function play(d) {
 }
 const launch = w => async d => {
   const g = G[d.k];
-  await gc.call('act', d.k, w);
-  toast(
-    w === 'play'
-      ? `Starting <b>${esc(g.name)}</b>`
-      : `Opening <b>${esc(g.name)}</b> in ${g.store === 'steam' ? 'Steam' : 'the Epic Games Launcher'}`,
-  );
+  if (!(await gc.call('act', d.k, w))) return;
+  if (g.store === 'own') toast(`<b>${esc(g.name)}</b> is ready to play.`);
+  else
+    toast(
+      ['steam', 'epic'].includes(g.store)
+        ? `Opening <b>${esc(g.name)}</b> in ${store(g)}`
+        : `Opening ${store(g)}. Install <b>${esc(g.name)}</b> there.`,
+    );
 };
 const actions = {
   nav(d) {
@@ -1764,6 +1807,50 @@ const actions = {
   },
   play,
   install: launch('install'),
+  async addgame() {
+    const guess = await gc.call('ownPick');
+    if (!guess) return;
+    const n = await ask(
+      'Add a game',
+      `<label class="fld"><span>Name</span><input maxlength="80" value="${esc(guess)}" autofocus></label><p class="mut">With its full name, Gaming Center can often find a picture for it.</p>`,
+      'Add game',
+    );
+    const k = await gc.call('ownAdd', n);
+    toast(`<b>${esc(n)}</b> is in your library.`);
+    go('game', { k });
+  },
+  async ownname(d) {
+    const n = await ask(
+      'Rename game',
+      `<label class="fld"><span>Name</span><input maxlength="80" value="${esc(G[d.k].name)}" autofocus></label>`,
+      'Rename',
+    );
+    await gc.call('ownRename', d.k, n);
+  },
+  async ownrem(d) {
+    const n = esc(G[d.k].name);
+    if (
+      !(await ask(
+        `Remove ${n}?`,
+        '<p class="mut">It leaves your library here and on your other PCs. The game itself stays on your PC.</p>',
+        'Remove',
+      ))
+    )
+      return;
+    await gc.call('ownRemove', d.k);
+    if (route.k === d.k) go('library');
+    toast(`<b>${n}</b> was removed.`);
+  },
+  svc: d => gc.call('service', d.v),
+  async svcoff(d) {
+    const off = offNow();
+    await setting({ noServices: (off.includes(d.v) ? off.filter(x => x !== d.v) : [...off, d.v]).join(',') });
+    toast(
+      off.includes(d.v)
+        ? `${STORES[d.v][1]} games are back in your library.`
+        : `${STORES[d.v][1]} games are hidden. Their cards and playtime are kept.`,
+    );
+  },
   async stop(d) {
     const n = esc(G[d.k].name);
     if (

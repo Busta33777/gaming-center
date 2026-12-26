@@ -10,6 +10,29 @@ export const hrs = m =>
   !m ? 'Not played' : m < 60 ? `${m} min` : `${(m / 60).toLocaleString('en-US', { maximumFractionDigits: m < 6000 ? 1 : 0 })} h`;
 export const size = b => (!b ? '' : b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
 export const plural = (n, w) => `${n0(n)} ${w}${n === 1 ? '' : 's'}`;
+// Every service a game can come from: the tag, the full name, and the launcher as it is called in a sentence.
+export const STORES = {
+  steam: ['Steam', 'Steam', 'Steam'],
+  epic: ['Epic', 'Epic Games', 'the Epic Games Launcher'],
+  ea: ['EA', 'EA app', 'the EA app'],
+  bnet: ['Battle.net', 'Battle.net', 'Battle.net'],
+  mc: ['Minecraft', 'Minecraft', 'the Minecraft Launcher'],
+  xbox: ['Xbox', 'Xbox', 'the Xbox app'],
+  ubi: ['Ubisoft', 'Ubisoft Connect', 'Ubisoft Connect'],
+  gog: ['GOG', 'GOG', 'GOG Galaxy'],
+  rgl: ['Rockstar', 'Rockstar Games', 'the Rockstar Games Launcher'],
+  riot: ['Riot', 'Riot Games', 'the Riot Client'],
+  amazon: ['Amazon', 'Amazon Games', 'Amazon Games'],
+  roblox: ['Roblox', 'Roblox', 'Roblox'],
+  own: ['Added', 'Added by you', 'Windows'],
+};
+export const storeOf = g => STORES[g.store] || ['Other', 'Another service', 'its launcher'];
+// The services in a list of games, the biggest first.
+export const storesIn = l =>
+  Object.keys(STORES)
+    .map(s => [s, l.filter(g => g.store === s).length])
+    .filter(([, n]) => n)
+    .sort((a, b) => b[1] - a[1]);
 export function ago(t) {
   if (!t) return 'Never';
   const d = (Date.now() / 1000 - t) / 86400;

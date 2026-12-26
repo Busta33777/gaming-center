@@ -44,7 +44,8 @@ const arr = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
 const int = (v, max) => (Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);
 const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, n) : '');
 const word = v => (typeof v === 'string' && /^[a-z][\w-]{0,30}$/i.test(v) ? v : undefined);
-const key = v => (typeof v === 'string' && /^(steam|epic):[\w\-:.]{1,74}$/.test(v) ? v : null);
+const key = v =>
+  typeof v === 'string' && /^(steam|epic|ea|bnet|mc|xbox|ubi|gog|rgl|riot|amazon|roblox|own):[\w\-:.]{1,74}$/.test(v) ? v : null;
 // Pictures may only come from Steam's and Epic's own servers.
 const image = v =>
   typeof v === 'string' &&

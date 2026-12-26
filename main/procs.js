@@ -25,11 +25,13 @@ function list() {
 }
 
 // A folder specific enough to be one game: never a drive, a whole library or a Windows folder.
+const SHARED =
+  /^(common|steamapps|epic games|program files( \(x86\))?|programdata|users|windows|games?|gog games|riot games|ea games|origin games|xboxgames|ubisoft|ubisoft game launcher|rockstar games|amazon games|library|battle\.net)$/i;
 function safeDir(dir) {
   if (!dir || !path.isAbsolute(dir)) return null;
   const d = path.resolve(dir);
   const parts = d.split(path.sep).filter(Boolean);
-  if (parts.length < 3 || /^(common|steamapps|epic games|program files( \(x86\))?)$/i.test(parts.at(-1))) return null;
+  if (parts.length < 2 || SHARED.test(parts.at(-1))) return null;
   if ((d + path.sep).toLowerCase().startsWith(path.resolve(process.env.SystemRoot || 'C:\\Windows').toLowerCase() + path.sep)) return null;
   return d;
 }
@@ -59,19 +61,19 @@ async function exeNames(dir) {
   return out;
 }
 
-async function find(all, dir) {
-  const d = safeDir(dir);
-  if (!d) return [];
+// A game is known by its folder (dir), by several (dirs), or by its one program (exe) when its folder also holds other things.
+const places = g => [...new Set((g.dirs || [g.dir]).map(safeDir).filter(Boolean))];
+async function find(all, g) {
+  const out = new Map();
+  if (g.exe) for (const p of all) if (p.path?.toLowerCase() === g.exe.toLowerCase()) out.set(p.pid, p);
+  for (const d of places(g)) for (const p of await inside(all, d)) out.set(p.pid, p);
+  return [...out.values()].filter(p => p.pid > 4 && p.pid !== process.pid && p.pid !== process.ppid);
+}
+async function inside(all, d) {
   const pre = d.toLowerCase() + path.sep;
   // Windows hides the path of protected games, so those are matched by the exact names of the programs in the folder.
   const hidden = all.some(p => !p.path) ? await exeNames(d) : new Set();
-  return all.filter(
-    p =>
-      p.pid > 4 &&
-      p.pid !== process.pid &&
-      p.pid !== process.ppid &&
-      (p.path ? p.path.toLowerCase().startsWith(pre) : hidden.has(p.name.toLowerCase())),
-  );
+  return all.filter(p => (p.path ? p.path.toLowerCase().startsWith(pre) : hidden.has(p.name.toLowerCase())));
 }
 
 const alive = pid => {
@@ -90,15 +92,15 @@ async function running(games) {
   const all = await list();
   const out = [];
   for (const g of games) {
-    const pids = (await find(all, g.dir)).filter(p => !HELPER.test(p.name)).map(p => p.pid);
+    const pids = (await find(all, g)).filter(p => g.exe || !HELPER.test(p.name)).map(p => p.pid);
     if (pids.length) out.push({ key: g.key, pids });
   }
   return out;
 }
 
 // Whether any of the game's programs has a window on screen yet.
-async function hasWindow(dir) {
-  const pids = (await find(await list(), dir)).map(p => p.pid);
+async function hasWindow(g) {
+  const pids = (await find(await list(), g)).map(p => p.pid);
   if (!pids.length) return null;
   return new Promise(res =>
     execFile(
@@ -115,13 +117,13 @@ async function hasWindow(dir) {
   );
 }
 
-async function stop(dir) {
-  if (!safeDir(dir)) throw new Error('This game’s folder could not be found, so nothing was closed.');
+async function stop(g) {
+  if (!g.exe && !places(g).length) throw new Error('This game’s folder could not be found, so nothing was closed.');
   let closed = 0,
     left = [];
   for (let i = 0; i < 4; i++) {
     // again, in case a launcher starts the game back up
-    left = await find(await list(), dir);
+    left = await find(await list(), g);
     if (!left.length) break;
     for (const p of left)
       try {
@@ -132,7 +134,7 @@ async function stop(dir) {
       }
     await wait(500);
   }
-  if (left.length) left = await find(await list(), dir);
+  if (left.length) left = await find(await list(), g);
   if (left.length)
     throw new Error(
       'Windows wouldn’t let Gaming Center close this game, usually because it runs as administrator. Close it from Task Manager instead.',

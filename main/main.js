@@ -19,6 +19,7 @@ const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const steam = require('./steam');
 const epic = require('./epic');
+const others = require('./others');
 const procs = require('./procs');
 const friends = require('./friends');
 const presence = require('./presence');
@@ -46,7 +47,8 @@ let win = null,
   tray = null,
   quitting = false,
   steamPath = null;
-let lib = { games: [], steam: {}, epic: {} };
+let lib = { games: [], steam: {}, epic: {}, services: [] },
+  main = []; // the games from Steam and Epic
 let S = P.blank(),
   epicHere = null, // the Epic account on this PC, scrambled
   steamHere = '', // the name of the Steam account on this PC, linked or not
@@ -111,8 +113,13 @@ const names = () => readJson(path.join(DATA, 'names.json')) || {};
 let resolving = false;
 async function refresh() {
   const cache = names();
-  const [st, saved] = [await steam.scan(cache), readJson(path.join(DATA, 'epic.json')) || {}];
-  const ep = epic.scan(saved);
+  let st, ep;
+  const first = steam.scan(cache).then(x => {
+    st = x;
+    ep = epic.scan(readJson(path.join(DATA, 'epic.json')) || {});
+    return [...st.games, ...ep.games].map(g => g.installed && g.dir);
+  });
+  await others.scan({ taken: first });
   if (ep.changed) writeJson(path.join(DATA, 'epic.json'), ep.saved);
   steamPath = st.path || null;
   // Nothing in the save file, the profile editor or an imported backup can turn this on. Only the Gaming Center account that is
@@ -121,8 +128,10 @@ async function refresh() {
   epicHere = ep.account;
   steamHere = posing(st.name) ? '' : st.name || '';
   const own = { steam: account.mine('steam', st.account), epic: account.mine('epic', ep.account) };
+  main = [...st.games, ...ep.games];
   lib = {
-    games: [...st.games, ...ep.games],
+    games: main,
+    services: [],
     steam: {
       found: st.found,
       name: !own.steam || (!owner && posing(st.name)) ? null : st.name,
@@ -132,10 +141,11 @@ async function refresh() {
     },
     epic: { found: ep.found, linked: ep.linked, own: own.epic },
   };
-  for (const g of lib.games) if (!own[g.store]) g.guest = true;
+  for (const g of main) if (!own[g.store]) g.guest = true;
   ach.use(path.join(DATA, 'achievements'), st.account, steamPath);
-  for (const g of lib.games) if (g.store === 'steam') g.ach = ach.counts(g.id) || g.ach;
-  if (account.state() === 'in') P.raise(S, lib.games);
+  for (const g of main) if (g.store === 'steam') g.ach = ach.counts(g.id) || g.ach;
+  shelve();
+  findArt();
   loadJoined(account.name() ? account.steam() : st.account);
   if (st.unknown.length && !resolving) {
     resolving = true;
@@ -153,6 +163,35 @@ async function refresh() {
         resolving = false;
       });
   }
+}
+// Puts the whole library together. The other launchers don't say whose games they are, so on a PC with somebody else's Steam
+// account they don't count.
+function shelve() {
+  const mine = !lib.steam.account || lib.steam.own,
+    ready = account.state() === 'in';
+  if (mine && ready && others.mark(S)) save();
+  const more = others.games(S);
+  if (!mine) for (const g of more) if (!S.known[g.key]) g.guest = true;
+  lib.games = [...main, ...more];
+  lib.services = others.services();
+  if (ready) P.raise(S, lib.games);
+}
+let drawing = false;
+function findArt() {
+  if (drawing || account.state() !== 'in') return;
+  drawing = true;
+  others
+    .findPictures(() => S)
+    .then(changed => {
+      if (!changed) return;
+      save();
+      shelve();
+      push('library', view());
+    })
+    .catch(() => {})
+    .finally(() => {
+      drawing = false;
+    });
 }
 // Every few seconds: who is signed in to Steam, and what the player's own status is. If somebody else signs in while the app is
 // open, everything switches over to them, the creator tag included.
@@ -352,6 +391,7 @@ const SETTINGS = {
   tile: v => num(v, 110, 260),
   sort: id,
   mode: v => (['auto', 'light', 'dark'].includes(v) ? v : undefined),
+  noServices: v => (typeof v === 'string' && /^[a-z,]{0,80}$/.test(v) ? v : undefined), // the ones switched off
 };
 const META = { fav: bool, hidden: bool, status: v => (v === null ? null : id(v)), rating: v => num(v, 0, 5), notes: v => str(v, 4000) };
 function assign(target, src, rules) {
@@ -387,7 +427,7 @@ function fromOnline(d) {
     assign(o, src, rules);
     return o;
   };
-  const { link, epicFriends, ...s } = normalize({ ...d });
+  const { link, epicFriends, ...s } = others.tidy(normalize({ ...d }));
   return {
     ...s,
     profile: checked(d.profile, PROFILE),
@@ -409,7 +449,7 @@ const accountHooks = {
   clean: fromOnline,
   use(s) {
     S = normalize(s);
-    if (account.state() === 'in') P.raise(S, lib.games);
+    shelve();
     if (P.payLevels(S, sum().level).gained) save();
     flush();
     applySettings();
@@ -568,7 +608,7 @@ function fromPhone({ fields, photos, at }) {
 // ---- achievements ----
 const steamGame = k => {
   const g = game(k);
-  if (g.store !== 'steam') throw new Error('Epic Games doesn’t share achievements with other apps.');
+  if (g.store !== 'steam') throw new Error('Only Steam shares achievements with other apps.');
   return g;
 };
 const achFor = d => d && { ...d, private: d.shared === false && ach.isPrivate() };
@@ -621,6 +661,7 @@ async function act(k, what) {
     }
     return openStore(u);
   }
+  if (g.store !== 'epic') return actOther(g, what);
   if (what === 'store') return openStore('https://store.epicgames.com/en-US/browse?q=' + encodeURIComponent(g.name));
   if (!(await epic.launcherPath())) throw new Error('The Epic Games Launcher is not installed on this PC.');
   const u = 'com.epicgames.launcher://apps/' + [g.ns, g.cat, g.id].map(encodeURIComponent).join('%3A');
@@ -633,9 +674,68 @@ async function act(k, what) {
   return openStore(u + '?action=' + a);
 }
 
+async function actOther(g, what) {
+  if (what === 'play') {
+    epicUntil = Date.now() + 180000;
+    await others.play(g.key, {
+      link: openStore,
+      file: async f => {
+        const e = await shell.openPath(f);
+        if (e) throw new Error(e);
+        return true;
+      },
+    });
+    watchStart(g.key);
+    return true;
+  }
+  if (what === 'install') {
+    if (g.store !== 'own') return others.service(g.store, { link: openStore });
+    const f = await pickProgram(`Find ${g.name} on this PC`);
+    if (!f) return false;
+    others.locate(g.key, { exe: f });
+    shelve();
+    push('library', view());
+    return true;
+  }
+  if (what === 'store' && others.SERVICES[g.store].shop) return openStore(others.SERVICES[g.store].shop);
+  if (what === 'uninstall') return openStore('ms-settings:appsfeatures');
+  throw new Error('Not available for this game.');
+}
+// A program picked by the person. Shortcuts lead to the program they open.
+async function pickProgram(title) {
+  const r = await dialog.showOpenDialog(win, {
+    title,
+    properties: ['openFile'],
+    filters: [{ name: 'Games and shortcuts', extensions: ['exe', 'lnk'] }],
+  });
+  if (r.canceled) return null;
+  let f = r.filePaths[0];
+  if (/\.lnk$/i.test(f))
+    try {
+      f = shell.readShortcutLink(f).target;
+    } catch {
+      f = '';
+    }
+  if (!/^[a-z]:\\.+\.exe$/i.test(f) || !fs.existsSync(f))
+    throw new Error('That doesn’t open a program on this PC. Pick the game’s .exe file.');
+  const self = [process.execPath, process.env.PORTABLE_EXECUTABLE_FILE].filter(Boolean).map(x => x.toLowerCase());
+  if (self.includes(f.toLowerCase()) || f.toLowerCase().startsWith((process.env.SystemRoot || 'C:\\Windows').toLowerCase() + '\\'))
+    throw new Error('That isn’t a game. Pick the game’s .exe file.');
+  return f;
+}
+let picked = null;
+const guess = f =>
+  path
+    .basename(f, path.extname(f))
+    .replace(/[-_](win(64|32)?|shipping|x64|x86|dx1[12]|vulkan)\b/gi, '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[-_]+/g, ' ')
+    .trim();
+
 // ---- running games ----
-// Steam says which game is running. For Epic the app looks for programs running from an installed game's folder, but only
-// after it starts one, when its window gets focus, and once at launch, so nothing heavy happens while a game is being played.
+// Steam says which game is running. For all others the app looks for programs running from an installed game's folder. It does
+// that after it starts one, when its window gets focus, and now and then while nothing is running, so nothing heavy happens while a
+// game is being played.
 let steamRun = 0,
   epicRun = [],
   epicUntil = 0,
@@ -644,7 +744,7 @@ let steamRun = 0,
 const runningKeys = () => [...(steamRun ? ['steam:' + steamRun] : []), ...epicRun.map(x => x.key)];
 async function scanEpic() {
   epicLast = Date.now();
-  epicRun = await procs.running(lib.games.filter(g => g.store === 'epic' && g.installed && g.dir));
+  epicRun = await procs.running(lib.games.filter(g => g.store !== 'steam' && g.installed && (g.dir || g.dirs)));
 }
 function tick(look) {
   return (ticking =
@@ -658,15 +758,19 @@ function tick(look) {
 async function check(look) {
   const before = runningKeys();
   steamRun = await steam.runningAppId();
-  if (epicRun.length ? !epicRun.every(x => x.pids.some(procs.alive)) : look || Date.now() < epicUntil) await scanEpic();
+  const due = !steamRun && Date.now() - epicLast > 90000 && lib.games.some(g => g.installed && others.isOther(g.key));
+  if (epicRun.length ? !epicRun.every(x => x.pids.some(procs.alive)) : look || due || Date.now() < epicUntil) await scanEpic();
   if (epicRun.length) epicUntil = 0;
   const now = runningKeys();
+  const count = k => others.isOther(k) && !!S.known[k] && account.ready();
+  if (others.tick(now.filter(count)) && others.settle(S)) save();
   if (now.join() === before.join()) return;
   push('running', now);
   beat();
   if (before.some(k => !now.includes(k)))
     setTimeout(async () => {
       const old = sum().totalPacks;
+      if (account.ready() && others.settle(S)) save();
       await refresh();
       push('library', { ...view(), newPacks: Math.max(0, sum().totalPacks - old) });
     }, 4000);
@@ -687,7 +791,7 @@ async function watchStart(k) {
     let told = false;
     await sleep(STUCK_AFTER);
     for (let i = 0; i < 20 && runningKeys().includes(k); i++) {
-      const w = await procs.hasWindow(game(k).dir);
+      const w = await procs.hasWindow(game(k));
       if (w) {
         if (told) push('stuck', { k, on: false });
         return;
@@ -707,7 +811,7 @@ async function watchStart(k) {
 async function stopGame(k) {
   const g = game(k);
   if (!runningKeys().includes(k)) throw new Error('That game isn’t running any more.');
-  const closed = await procs.stop(g.dir);
+  const closed = await procs.stop(g);
   if (!closed)
     throw new Error(
       'No running program was found in this game’s folder, so nothing was closed. If it’s still open, close it from Task Manager.',
@@ -784,6 +888,14 @@ const show = () => {
   win.focus();
 };
 
+function changedOwn(k) {
+  save();
+  shelve();
+  push('library', view());
+  findArt();
+  return k;
+}
+
 const api = {
   init: async () => {
     if (!lib.games.length) await refresh();
@@ -822,6 +934,10 @@ const api = {
     save();
     applySettings();
     if (p && ('share' in p || 'shareGames' in p)) share.touch(0);
+    if (p && 'noServices' in p) {
+      shelve();
+      push('library', view());
+    }
     return S.settings;
   },
   meta: (k, p) => {
@@ -836,6 +952,25 @@ const api = {
     return S.collections;
   },
   act,
+  service: k => others.service(k, { link: openStore }),
+  ownPick: async () => {
+    picked = await pickProgram('Pick a game');
+    return picked && guess(picked);
+  },
+  ownAdd: name => {
+    if (!picked) throw new Error('Pick the game’s program first.');
+    const k = others.add(S, name, { exe: picked });
+    picked = null;
+    return changedOwn(k);
+  },
+  ownRename: (k, name) => {
+    others.rename(S, game(k).key, name);
+    return changedOwn(k);
+  },
+  ownRemove: k => {
+    others.remove(S, game(k).key);
+    return changedOwn(null);
+  },
   pickImage,
   stop: stopGame,
   updateState: () => ({ ...update.current(), outcome: update.outcome }),
@@ -940,16 +1075,19 @@ const api = {
       if (S.settings[k] !== undefined) set[k] = S.settings[k];
     }
     // What belongs to the account stays as it is.
-    S = normalize({
-      ...s,
-      profile: clean,
-      settings: set,
-      epicFriends: undefined,
-      link: S.link,
-      sync: S.sync,
-      peak: S.peak,
-      edited: S.edited,
-    });
+    S = others.tidy(
+      normalize({
+        ...s,
+        profile: clean,
+        settings: set,
+        epicFriends: undefined,
+        link: S.link,
+        sync: S.sync,
+        peak: S.peak,
+        edited: S.edited,
+      }),
+    );
+    shelve();
     save();
     flush();
     applySettings();
@@ -1042,6 +1180,7 @@ app.on('second-instance', show);
 let sent = false;
 app.on('before-quit', e => {
   quitting = true;
+  if (account.ready() && others.settle(S)) save();
   if (sent || !account.dirty()) return;
   sent = true;
   e.preventDefault();
@@ -1056,6 +1195,7 @@ app.on('will-quit', flush);
 app.whenReady().then(async () => {
   protocol.handle('gc', serve);
   S = load();
+  others.start(path.join(DATA, 'others.json'));
   account.start(DATA, accountHooks);
   steamPath = await steam.findSteam();
   applySettings();
