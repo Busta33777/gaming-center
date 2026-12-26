@@ -267,6 +267,8 @@ const shine = r =>
 const svg = (s, cls, h, inner, label) =>
   `<svg class="bd ${cls}" width="${s}" height="${s}" viewBox="0 0 120 120" style="--h:${h}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${inner}</svg>`;
 
+// Each look of the service badge lasts for some years. From this year on it has something extra, and keeps it.
+const EXTRA_FROM = [0, 2, 4, 8, 12, 15, 20];
 // One piece of the ring for every year.
 function yearRing(y, gold) {
   const step = 360 / y,
@@ -284,7 +286,7 @@ export function badge(b, s = 64) {
   const r = rankOf(b),
     look = r || 1,
     [h, d] = ART[b.id] || ART.collector;
-  const plus = !b.single && b.tier < 10 && b.tier % 2 === 0;
+  const plus = b.id === 'service' ? b.years >= EXTRA_FROM[r] : !b.single && b.tier < 10 && b.tier % 2 === 0;
   const label = !r ? '' : b.id === 'service' ? (b.years === 1 ? 'YEAR' : 'YEARS') : b.single || b.id === 'creator' ? '★' : String(b.tier);
   const gold = r >= 5 ? 'bdgg' : 'bdg';
   const face =

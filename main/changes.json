@@ -1,5 +1,10 @@
 [
   {
+    "version": "1.11.2",
+    "date": "2026-12-26",
+    "changes": ["Years of Service badges keep their extra gems, so another year never looks plainer than the one before"]
+  },
+  {
     "version": "1.11.1",
     "date": "2026-12-26",
     "changes": [
