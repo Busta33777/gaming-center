@@ -6,6 +6,11 @@ import {
   by,
   n0,
   hrs,
+  started,
+  playtime,
+  prize,
+  boxed,
+  lastPlayed,
   size,
   plural,
   ago,
@@ -135,14 +140,13 @@ async function refresh(by_hand) {
   busy = true;
   document.body.classList.add('busy');
   try {
-    const x = await load('main', at || 1);
-    if (x) {
-      take(x);
-      A = null;
-    }
+    const x = await load('main', at || 1),
+      again = !!A?.error; // the achievement lists weren't there yet the last time
+    if (x) take(x);
+    if (x || again) A = null;
     offline = false;
     sendEdit();
-    if (x) draw(true);
+    if (x || again) draw(true);
     await getFriends();
     if (by_hand) say(x ? 'Updated' : 'Everything is up to date');
   } catch (e) {
@@ -251,7 +255,7 @@ function found() {
               : U.only === 'fav'
                 ? g.fav
                 : U.only === 'new'
-                  ? !g.minutes
+                  ? !started(g)
                   : g.status === U.only)),
     )
     .sort(
@@ -268,8 +272,8 @@ function gamesList() {
   const l = found();
   if (!l.length) return '<p class="mnone">No games match that.</p>';
   if (U.view === 'grid')
-    return `<div class="mgrid">${l.map(g => `<a ${link('game', g.key)} data-k="${esc(g.key)}" aria-label="${esc(g.name)}, ${hrs(g.minutes)}">${cap(g)}${g.installed ? `<i class="mon" title="Installed">${ic('check')}</i>` : ''}<small>${hrs(g.minutes)}</small></a>`).join('')}</div>`;
-  return `<div class="mlist">${l.map(g => line(g, `${store(g)} · ${hrs(g.minutes)}${g.ach ? ` · ${pct(g.ach)}%` : ''}`)).join('')}</div>`;
+    return `<div class="mgrid">${l.map(g => `<a ${link('game', g.key)} data-k="${esc(g.key)}" aria-label="${esc(g.name)}, ${playtime(g)}">${cap(g)}${g.installed ? `<i class="mon" title="Installed">${ic('check')}</i>` : ''}<small>${playtime(g)}</small></a>`).join('')}</div>`;
+  return `<div class="mlist">${l.map(g => line(g, `${store(g)} · ${playtime(g)}${g.ach ? ` · ${pct(g.ach)}%` : ''}`)).join('')}</div>`;
 }
 const friendRow = f =>
   `<a class="mline" ${link('friend', f.id)}>${face(f)}<span class="gr"><b>${esc(f.name)}</b><small class="s-${f.state}">${f.state === 'game' ? `Playing ${esc(f.game || 'a game')}` : F.live ? NOW[f.state] : 'Status unknown'}</small></span>${HERE[f.id] ? `<em class="mgc">${art.logo(14, 'h' + f.id)}${n0(HERE[f.id].level)}</em>` : ''}</a>`;
@@ -321,7 +325,7 @@ const lists = {
       g = r[0];
     const state = F.live && F.me ? `<small class="mst">${dot(F.me)}${NOW[F.me]}</small>` : '';
     return `<header class="mhi"><a href="#me" aria-label="Your profile">${myFace(54)}</a><div class="gr"><h1>${esc(p.name)}</h1>${state || `<small>Level ${n0(D.sum.level)}</small>`}</div>${reload()}<a href="#me" aria-label="Level ${D.sum.level}">${levelMark(D.sum.level, 48)}</a></header>
-      ${g ? `<a class="mhero" ${link('game', g.key)}>${pic([...g.art.hero, ...g.art.head])}<span><small>Last played ${ago(g.last).toLowerCase()}</small><b>${esc(g.name)}</b><small>${hrs(g.minutes)}</small></span></a>` : ''}
+      ${g ? `<a class="mhero" ${link('game', g.key)}>${pic([...g.art.hero, ...g.art.head])}<span><small>Last played ${ago(g.last).toLowerCase()}</small><b>${esc(g.name)}</b><small>${playtime(g)}</small></span></a>` : ''}
       ${
         playing.length + on.length
           ? box(
@@ -372,14 +376,14 @@ const lists = {
       got = l.reduce((a, g) => a + g.ach.got, 0),
       all = l.reduce((a, g) => a + g.ach.total, 0),
       done = l.filter(g => g.ach.got === g.ach.total).length;
-    if (!all) return `<header class="mtop"><h1>Awards</h1></header><p class="mnone">No achievements from Steam yet.</p>`;
+    if (!all) return `<header class="mtop"><h1>Awards</h1></header><p class="mnone">No achievements yet.</p>`;
     return `<header class="mtop"><h1>Awards</h1><span class="gr"></span>${reload()}</header><div class="mnums"><div><b>${n0(got)}</b><small>unlocked</small></div><div><b>${n0(all - got)}</b><small>still locked</small></div><div><b>${n0(done)}</b><small>${done === 1 ? 'game' : 'games'} at 100%</small></div></div>
       ${D.latest.length ? box('Latest', `<div class="mlist">${D.latest.slice(0, 4).map(unlock).join('')}</div>`) : ''}
       ${seg('aw', U.aw, [
         ['close', 'Closest to 100%'],
         ['last', 'Last played'],
         ['done', 'Finished'],
-      ])}<div id="alist">${awardsList()}</div><p class="msync">Only Steam shares achievements with other apps.</p>`;
+      ])}<div id="alist">${awardsList()}</div><p class="msync">From Steam and your console games.</p>`;
   },
   me() {
     const row = (k, i, t, d) => `<a class="mline mgo" ${link(k)}>${ic(i)}<span class="gr"><b>${t}</b><small>${d}</small></span></a>`;
@@ -438,7 +442,7 @@ const shows = {
   favorite(c) {
     const g = c.G[c.p.favGame] || Object.values(c.G).sort((a, b) => b.minutes - a.minutes)[0];
     return g
-      ? `<div class="mhero">${pic([...g.art.hero, ...g.art.head])}<span><small>Favorite game</small><b>${esc(g.name)}</b><small>${hrs(g.minutes)}${g.ach ? ` · ${g.ach.got} of ${g.ach.total} achievements` : ''}</small></span></div>`
+      ? `<div class="mhero">${pic([...g.art.hero, ...g.art.head])}<span><small>Favorite game</small><b>${esc(g.name)}</b><small>${playtime(g)}${g.ach ? ` · ${g.ach.got} of ${g.ach.total} achievements` : ''}</small></span></div>`
       : '';
   },
   stats: c =>
@@ -480,7 +484,7 @@ const shows = {
       'Most played',
       g => g.minutes,
       (a, b) => b.minutes - a.minutes,
-      g => hrs(g.minutes),
+      g => playtime(g),
     ),
   achievements: c =>
     some(
@@ -529,8 +533,11 @@ function person(c) {
 // ---- pages: the right side of the fold ----
 const open = {}; // hidden achievements the player asked to see
 function achRows(g) {
-  if (g.store !== 'steam') return '<p class="mut">Only Steam shares achievements with other apps.</p>';
-  if (!g.ach) return '<p class="mut">This game has no achievements on Steam, or your PC hasn’t checked it yet.</p>';
+  const from = g.xbox ? 'Xbox' : 'Steam';
+  if (g.typed)
+    return `<p class="mut">${g.ach ? '' : `No ${prize(g).toLowerCase()} yet. `}You can change this in Gaming Center on your PC.</p>`;
+  if (g.store !== 'steam' && !g.xbox) return '<p class="mut">This service doesn’t share achievements with other apps.</p>';
+  if (!g.ach) return `<p class="mut">This game has no achievements on ${from}, or your PC hasn’t checked it yet.</p>`;
   if (!A) {
     getAch();
     return '<p class="mut">Getting the achievements</p>';
@@ -706,13 +713,13 @@ const pages = {
       ].filter(Boolean);
     return [
       g.name,
-      `<div class="mcover">${pic([...g.art.hero, ...g.art.head])}<div>${g.art.logo.length ? `<h1 class="vh">${esc(g.name)}</h1><span class="hl">${pic(g.art.logo)}</span>` : `<h1>${esc(g.name)}</h1>`}<span class="st ${g.store}">${store(g)}</span></div></div>
-      <div class="mnums"><div><b>${g.minutes ? hrs(g.minutes) : '0 h'}</b><small>played</small></div><div><b>${ago(g.last)}</b><small>last played</small></div><div><b>${g.ach ? pct(g.ach) + '%' : 'None'}</b><small>achievements</small></div></div>
+      `<div class="mcover">${boxed(g) ? pic(g.art.cap, 'blur') + pic(g.art.cap, 'mbox2') : pic([...g.art.hero, ...g.art.head])}<div>${g.art.logo.length ? `<h1 class="vh">${esc(g.name)}</h1><span class="hl">${pic(g.art.logo)}</span>` : `<h1>${esc(g.name)}</h1>`}<span class="st ${g.store}">${store(g)}</span></div></div>
+      <div class="mnums"><div><b>${started(g) ? playtime(g) : '0 h'}</b><small>played</small></div><div><b>${lastPlayed(g)}</b><small>last played</small></div><div><b>${g.ach ? pct(g.ach) + '%' : 'None'}</b><small>${prize(g).toLowerCase()}</small></div></div>
       ${playing.length ? box('Friends playing now', `<div class="mlist">${playing.map(friendRow).join('')}</div>`) : ''}
       ${facts.length ? box('', `<dl class="mfacts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`) : ''}
       ${g.notes ? box('Your notes', `<p class="bio">${esc(g.notes)}</p>`) : ''}
       ${set.some(x => x.n) ? box(`Cards <em>${set.filter(x => x.n).length} of 6</em>`, `<div class="mcards">${set.map(x => cardOf(g, x.i, { foil: x.foil, count: x.n, off: !x.n })).join('')}</div>`) : ''}
-      ${box(`Achievements${g.ach ? ` <em>${n0(g.ach.got)} of ${n0(g.ach.total)}</em>` : ''}`, `${g.ach ? bar(g.ach.got, g.ach.total) : ''}<div id="agl">${achRows(g)}</div>`)}
+      ${box(`${prize(g)}${g.ach ? ` <em>${n0(g.ach.got)} of ${n0(g.ach.total)}</em>` : ''}`, `${g.ach ? bar(g.ach.got, g.ach.total) : ''}<div id="agl">${achRows(g)}</div>`)}
       ${g.store === 'steam' ? `<a class="btn mout" href="https://store.steampowered.com/app/${esc(g.key.split(':')[1])}" target="_blank" rel="noopener">${ic('shop')}Steam store page</a>` : ''}`,
     ];
   },
@@ -776,7 +783,7 @@ const pages = {
         .sort((a, b) => mins(b) - mins(a));
     const chart = (rows, big) =>
       `<div class="mbars">${rows.map(([n, v, h, note]) => `<${h ? `a ${h}` : 'div'}><span>${esc(n)}</span><b>${note}</b><i><i style="width:${big ? Math.max(1, (v / big) * 100) : 0}%"></i></i></${h ? 'a' : 'div'}>`).join('')}</div>`;
-    const never = games().filter(g => !g.minutes).length;
+    const never = games().filter(g => !started(g)).length;
     return [
       'Playtime stats',
       `<h1 class="mh">Playtime stats</h1><div class="mnums"><div><b>${n0(total / 60)}</b><small>hours</small></div><div><b>${n0(l.length)}</b><small>games played</small></div><div><b>${n0(never)}</b><small>never played</small></div></div>
@@ -789,7 +796,7 @@ const pages = {
       )}${box(
         'Most played',
         chart(
-          top.map(g => [g.name, g.minutes, link('game', g.key), hrs(g.minutes)]),
+          top.map(g => [g.name, g.minutes, link('game', g.key), playtime(g)]),
           top[0]?.minutes,
         ),
       )}`,

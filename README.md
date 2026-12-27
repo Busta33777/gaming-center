@@ -11,6 +11,10 @@ Your games from Steam, Epic, the EA app, Battle.net, Minecraft and more in one l
 
 Sign in with the same username on another PC to get the same level, cards, gems and profile there.
 
+**While you play**
+
+Press Shift+Tab in a game to see your friends, Steam Chat, achievements, notes and the web on top of it. In Steam games the keys are Shift+F1, because Steam uses Shift+Tab there. You can change the keys or switch it off in Settings. Games in exclusive full screen may not show it: set those to borderless or windowed.
+
 **On your iPhone**
 
 Gaming Center also runs on your phone, made to fit both screens of the iPhone Duo and fine on other iPhones too. It shows your games, playtime, achievements, cards, badges and friends. You can edit your profile on it too. Games are still started on your PC.
@@ -30,29 +34,39 @@ You don't have to take anyone's word for it. All of the app's code is on this pa
 - Steam's and Epic's own files, to find your games, playtime and achievements, and which Steam account is signed in
 - Windows' list of installed programs, and files from the EA app, Battle.net, Xbox, Ubisoft Connect, GOG, Rockstar, Riot, Amazon Games and Roblox, to find installed games. It never opens their sign-in files
 - The time played in your Minecraft Java worlds and CurseForge modpacks
+- If you link your Xbox account (built in, but not switched on yet): your gamertag, the games you've played, and their playtime and achievements, from Xbox itself
 - Which games are running, so it can show Stop and your status
 - How long the mouse and keyboard have been idle, only to show you as Away
+- Whether the overlay's own keys, such as Shift and Tab, are down. Only those keys, and only while a game is running. You can read this in [`main/keys.js`](main/keys.js). It asks Windows through [Koffi](https://github.com/Koromix/koffi) (MIT license), the only add-on in the app
 
-For some of this it runs two tools that come with Windows: `reg.exe` to look up which launchers and games are installed and who is signed in to Steam, and PowerShell to see which game is running and to close it when you press Stop. You can read those commands in [`main/steam.js`](main/steam.js), [`main/others.js`](main/others.js) and [`main/procs.js`](main/procs.js).
+For some of this it runs two tools that come with Windows: `reg.exe` to look up which launchers and games are installed, who is signed in to Steam and how fast your keyboard repeats held keys, and PowerShell to see which game is running and to close it when you press Stop. You can read those commands in [`main/steam.js`](main/steam.js), [`main/others.js`](main/others.js) and [`main/procs.js`](main/procs.js).
 
-Only Steam and Epic share playtime. For the other services Gaming Center counts it while a game runs, by looking for programs in that game's own folder.
+Only Steam and Epic share playtime, and Xbox will once linking is switched on. For the other services Gaming Center counts it while a game runs, by looking for programs in that game's own folder.
+
+The in-game overlay is a normal window that lies on top of the game. It doesn't load anything into the game or read anything from it. You can read how it works in [`main/ingame.js`](main/ingame.js).
+
+You add your Xbox and PlayStation games by hand. Sony has no official way for other apps to read them, so the app never connects to PlayStation.
 
 **What it saves on your PC**
 
 - Your progress, profile and settings, in `%APPDATA%\Gaming Center`
 - After you sign in, keys for the online service, locked by Windows to your account on this PC. Your password is never saved
+- If you link your Xbox account, a key from Microsoft that can only read Xbox, locked by Windows in the same way. It stays on this PC, and Unlink in Settings deletes it
 - If you use Steam Chat, Steam's own sign-in cookies, the same as in a browser. Sign out in the chat page deletes them
 - If you turn on "Start with Windows", the usual Windows startup entry
 
 **What it connects to**
 
-- Steam: game names and pictures, and your public profile, friends list, status and achievements. Games from other services are looked up in its store by name, to find a picture
+- Steam: game names and pictures, and your public profile, friends list, status and achievements. Games from other services and consoles are looked up in its store by name, to find their cover, banner and icon
+- The web page in the in-game overlay: only the pages you open there. Searches go to Google. Pages can't use your camera, microphone or location, and can't download files
 - Steam Chat: only when you open it. It is Steam's own web page shown in a panel, so what you type goes straight to Steam
 - Epic: the list of free games and game pictures
+- Microsoft's store and Wikipedia: only the name of a game from another service or a console that Steam's store has no full set of pictures for, and the pictures themselves
+- Your Microsoft and Xbox account: only if you link your Xbox account, to read your games, playtime, achievements and game pictures. You can also take the app's access away in your Microsoft account
 - GitHub: to check for updates and download them when you click Update
 - Gaming Center's own online service: for your account, visiting friends and your phone, as described below
 
-It never asks for your password for Steam, Epic or any other game service. You only sign in on Steam's own pages, which the app doesn't read. It has no ads and no tracking.
+It never asks for your password for Steam, Epic or any other game service. You only sign in on Steam's and Microsoft's own pages, which the app doesn't read. It has no ads and no tracking.
 
 **What your account keeps online**
 
@@ -60,7 +74,7 @@ It never asks for your password for Steam, Epic or any other game service. You o
 - Your password only as a salted hash. Your PC scrambles it first, in a way that is slow on purpose, so the password itself is never sent. The same goes for your recovery code
 - Which Steam account you linked. You prove it on Steam's own page in your browser, and the app never sees your Steam password
 - A scrambled version of your Epic Games account number, to recognize the same account on another PC. The app gets it from the Epic Games Launcher's files and never asks you to sign in to Epic
-- One copy of your progress: XP, gems, cards, badges, profile with your own pictures, notes, ratings, collections and settings, and the names and playtime of games from other services. Only your own signed-in PCs can get it
+- One copy of your progress: XP, gems, cards, badges, profile with your own pictures, notes, ratings, collections and settings, the names and playtime of games from other services, the console games you typed in, and, if you linked Xbox, your gamertag, Xbox account number and Xbox games. Only your own signed-in PCs can get it
 - To stop password guessing, a scrambled version of the internet address that tries to sign in, for two days at most
 
 If you forget your password, your recovery code or your linked Steam account gets you back in. Deleting your account in Settings deletes all of this right away, and so do two years without using it. You can read exactly how it works in [`main/account.js`](main/account.js), [`main/merge.js`](main/merge.js) and [`server/account.js`](server/account.js).
@@ -100,7 +114,7 @@ Disconnecting in Settings deletes the copy, and so does disconnecting your last 
 | `tools/` | The scripts that sign a new version and put the phone app together |
 | `build/` | The app's icon and logo |
 
-Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/others.js`](main/others.js) finds those from every other service, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, [`main/badges.js`](main/badges.js) has every badge and what it takes, [`ui/badge.js`](ui/badge.js) draws them, [`main/account.js`](main/account.js) signs you in and keeps your PCs the same, [`main/share.js`](main/share.js) sends and gets profiles, [`main/chat.js`](main/chat.js) shows Steam Chat, [`ui/edit.js`](ui/edit.js) is the profile editor on both your PC and phone, and [`main/main.js`](main/main.js) ties it all together.
+Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/others.js`](main/others.js) finds those from every other service, [`main/xbox.js`](main/xbox.js) signs in to Xbox and reads your games there, [`main/consoles.js`](main/consoles.js) keeps Xbox and PlayStation games, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, [`main/badges.js`](main/badges.js) has every badge and what it takes, [`ui/badge.js`](ui/badge.js) draws them, [`main/account.js`](main/account.js) signs you in and keeps your PCs the same, [`main/share.js`](main/share.js) sends and gets profiles, [`main/chat.js`](main/chat.js) shows Steam Chat, [`ui/edit.js`](ui/edit.js) is the profile editor on both your PC and phone, and [`main/main.js`](main/main.js) ties it all together.
 
 ## Build it yourself
 

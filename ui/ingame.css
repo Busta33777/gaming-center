@@ -1,0 +1,305 @@
+/* The in-game overlay. Always dark, because it lies over a game. Colors, buttons and panels come from style.css. */
+html,
+body {
+  background: transparent !important;
+}
+body {
+  display: block;
+}
+.ig {
+  height: 100vh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 18px;
+  padding: 26px clamp(24px, 4vw, 72px) 22px;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  animation: ig-in 0.14s ease-out;
+}
+.still .ig {
+  animation: none;
+}
+@keyframes ig-in {
+  from {
+    opacity: 0;
+  }
+}
+.ig .panel {
+  background: color-mix(in srgb, var(--s1) 92%, transparent);
+  margin: 0;
+  padding: 16px 18px;
+}
+.ig-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ig-i {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 700;
+}
+.ig-i.no {
+  background: hsl(var(--h) 45% 32%);
+}
+.ig-i img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ig-n {
+  flex: 1;
+  min-width: 0;
+}
+.ig-n h1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ig-c {
+  text-align: right;
+  margin-right: 10px;
+}
+.ig-c b {
+  display: block;
+  font-size: 26px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.ig-m {
+  display: grid;
+  grid-template-columns: minmax(290px, 380px) minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+}
+.ig-m > aside {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+.ig-t {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.ig-t b {
+  display: block;
+  font-size: 20px;
+}
+#ach {
+  display: flex;
+  min-height: 0;
+  flex: 0 1 auto;
+}
+#ach:empty {
+  display: none;
+}
+.ig-a {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+.ig-a .rh {
+  margin-bottom: 8px;
+}
+.ig-a ul,
+.ig-f {
+  list-style: none;
+  padding: 0;
+}
+.ig-a ul {
+  margin-top: 12px;
+  overflow: auto;
+  display: grid;
+  gap: 10px;
+}
+.ig-a li {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 11px;
+  align-items: start;
+}
+.ig-a .ai {
+  width: 40px;
+  height: 40px;
+}
+.ig-a li b,
+.ig-a li small {
+  display: block;
+  line-height: 1.35;
+}
+.ig-a li .bar {
+  margin-top: 5px;
+}
+.ig-w {
+  flex: 1 1 170px;
+  min-height: 130px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ig-w textarea {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+}
+.ig-r {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+.ig-r .seg {
+  align-self: flex-start;
+}
+.ig-r .seg button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ig-in {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.ig-in h3:first-child {
+  margin-top: 0;
+}
+.ig-in h3 em {
+  font-style: normal;
+  opacity: 0.75;
+}
+.ig-f {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 6px 14px;
+}
+.ig-f li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 7px 8px;
+  border-radius: var(--rs);
+}
+.ig-f li:hover {
+  background: var(--line);
+}
+.ig-f li > div {
+  flex: 1;
+  min-width: 0;
+}
+.ig-f b,
+.ig-f small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ig-off {
+  margin-top: 16px;
+}
+.ig-box {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  text-align: center;
+}
+.ig-box .acts {
+  margin: 0;
+}
+.ig-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.ig-bar input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  color: var(--tx);
+  font: inherit;
+}
+.ig-bar input:focus {
+  outline: 2px solid var(--a);
+  outline-offset: -1px;
+}
+.ig-fw .ic {
+  transform: scaleX(-1);
+}
+.ig-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ig-k {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ig-foot kbd,
+.ig-h kbd {
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, #fff 26%, transparent);
+  background: color-mix(in srgb, #fff 9%, transparent);
+  color: var(--tx);
+  font: inherit;
+  font-size: 12px;
+}
+.ig-k i,
+.ig-h i {
+  font-style: normal;
+  margin: 0 3px;
+}
+/* The note at the start of a game. */
+.ig-h {
+  height: calc(100vh - 12px);
+  margin: 6px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 18px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--s1) 95%, transparent);
+  border: 1px solid var(--line);
+  animation:
+    ig-up 0.3s ease-out,
+    ig-out 0.4s 5.9s ease-in forwards;
+}
+.ig-h b,
+.ig-h small {
+  display: block;
+}
+.ig-h small {
+  margin-top: 4px;
+}
+@keyframes ig-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes ig-out {
+  to {
+    opacity: 0;
+  }
+}

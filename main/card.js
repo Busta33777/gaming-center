@@ -35,12 +35,14 @@ const int = (v, max) => (Number.isFinite(v) ? Math.min(max, Math.max(0, Math.flo
 const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, n) : '');
 const word = v => (typeof v === 'string' && /^[a-z][\w-]{0,30}$/i.test(v) ? v : undefined);
 const key = v =>
-  typeof v === 'string' && /^(steam|epic|ea|bnet|mc|xbox|ubi|gog|rgl|riot|amazon|roblox|own):[\w\-:.]{1,74}$/.test(v) ? v : null;
-// Pictures may only come from Steam's and Epic's own servers.
+  typeof v === 'string' && /^(steam|epic|ea|bnet|mc|xbox|ubi|gog|rgl|riot|amazon|roblox|own|psn):[\w\-:.]{1,74}$/.test(v) ? v : null;
+// Pictures may only come from Steam's, Epic's, Xbox's and Wikipedia's own servers.
 const image = v =>
   typeof v === 'string' &&
   v.length < 300 &&
-  /^https:\/\/(?:[\w-]+\.)+(?:steamstatic\.com|epicgames\.com)\/[\w./%~+-]+(?:\?[\w=&.%-]*)?$/.test(v)
+  /^https:\/\/(?:(?:[\w-]+\.)+(?:steamstatic\.com|epicgames\.com)|store-images\.s-microsoft\.com|images-eds(?:-ssl)?\.xboxlive\.com|upload\.wikimedia\.org)\/[\w./%~+-]+(?:\?[\w=&.%-]*)?$/.test(
+    v,
+  )
     ? v
     : null;
 

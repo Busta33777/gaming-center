@@ -125,6 +125,9 @@ const creator = () => ({ id: 'creator', ...INFO.creator, tier: 1, rank: 6 });
 // ---- counting ----
 const sum = (l, f) => l.reduce((a, x) => a + f(x), 0);
 const PLAYED = 30; // minutes
+const typed = g => !!g.typed;
+// These can simply be added up, so what was typed in comes on top of the most there ever was.
+const ADDS = ['collector', 'veteran', 'explorer', 'perfection', 'regular', 'devoted', 'beyond', 'trophies', 'halfway'];
 // What can be seen in the library right now. Games from somebody else's Steam or Epic account don't count.
 function fromLibrary(lib) {
   const g = lib.filter(x => x.kind === 'game' && !x.guest),
@@ -175,7 +178,7 @@ function fromLibrary(lib) {
     blockparty: +['mc:java', 'mc:bedrock'].every(k => g.some(x => x.key === k && x.minutes)),
     nightowl: ended(0, 5),
     sunrise: ended(5, 8),
-    pile: +(real.filter(x => !x.minutes).length >= 100),
+    pile: +(real.filter(x => !x.minutes && !(x.away && x.last)).length >= 100),
     oldschool: +played.some(x => x.release && x.release < Date.UTC(2005, 0, 1) / 1000),
     allrounder: +(Object.values(genres).filter(m => m >= 600).length >= 10),
     stone: +ach.some(x => x.ach.total >= 100 && x.ach.got >= x.ach.total),
@@ -208,18 +211,21 @@ function fromSave(s) {
 }
 // Remembers the most this person has ever had (s.peak). Without it a badge could be lost by crafting cards or removing a game, and the
 // level would be lower on a PC that can't see their whole library. more: { friends, rare }, which only the PC app knows.
+// Some console games are typed in by hand. They are left out here: a typing mistake must not count forever.
 function raise(s, lib, more = {}) {
-  for (const [k, v] of Object.entries({ ...fromLibrary(lib), ...fromSave(s), ...more }))
+  for (const [k, v] of Object.entries({ ...fromLibrary(lib.filter(g => !typed(g))), ...fromSave(s), ...more }))
     if (v > (s.peak[k] || 0)) s.peak[k] = Math.floor(v);
 }
 // levelFor: from XP to level, for the badge that counts levels.
 function all(s, lib, { owner, years, since, yearXp, levelFor }) {
   const now = { ...fromLibrary(lib), ...fromSave(s) },
+    extra = fromLibrary(lib.filter(typed)),
+    most = id => Math.max(now[id] || 0, (s.peak?.[id] || 0) + (ADDS.includes(id) ? extra[id] : 0)),
     out = [];
   if (years > 0) out.push({ ...service(years, since), xp: years * yearXp });
   if (owner) out.push({ ...creator(), xp: 500 });
   for (const id of [...LEVELED, ...SINGLES].map(x => x[0]))
-    if (!['climber', 'hunter', 'legend'].includes(id)) out.push(badge(id, Math.max(now[id] || 0, s.peak?.[id] || 0)));
+    if (!['climber', 'hunter', 'legend'].includes(id)) out.push(badge(id, most(id)));
   // These count the others.
   const earned = out.filter(b => b.tier).length,
     great = out.filter(b => b.tier && b.rank >= 5).length;
@@ -236,4 +242,4 @@ function all(s, lib, { owner, years, since, yearXp, levelFor }) {
   return out;
 }
 
-module.exports = { INFO, GROUPS, LEVELED, SINGLES, badge, service, creator, raise, all };
+module.exports = { INFO, GROUPS, LEVELED, SINGLES, badge, service, creator, typed, raise, all };

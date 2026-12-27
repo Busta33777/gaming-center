@@ -749,6 +749,20 @@ kbd {
   object-fit: cover;
   object-position: 50% 20%;
 }
+.hbg.blur {
+  filter: blur(26px) saturate(1.25);
+  transform: scale(1.15);
+}
+.hbox {
+  position: absolute;
+  top: 26px;
+  right: 32px;
+  height: calc(100% - 52px);
+  max-width: 40%;
+  object-fit: contain;
+  border-radius: 14px;
+  box-shadow: 0 14px 40px #0009;
+}
 .hs {
   position: absolute;
   inset: 0;
@@ -936,6 +950,9 @@ kbd {
 }
 .st.roblox {
   background: #474d57e8;
+}
+.st.psn {
+  background: #0a3f96e8;
 }
 .st.own {
   background: #4a4470e8;
@@ -2915,6 +2932,12 @@ input[type='checkbox'] {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.lk .st {
+  flex: none;
+}
+#cons .acts {
+  margin: 4px 0 16px;
+}
 .lk {
   display: flex;
   align-items: center;
@@ -2963,6 +2986,52 @@ input[type='checkbox'] {
 }
 .ov .fld {
   text-align: left;
+}
+.duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+.ov .ferr {
+  color: #ff8d8d;
+  margin: 12px 0;
+}
+.light .ov .ferr {
+  color: #b3261e;
+}
+.where {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.where button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--rs);
+  background: var(--s2);
+}
+.where button:hover,
+.where button:focus-visible {
+  border-color: var(--at);
+}
+.where .ic {
+  flex: none;
+  color: var(--at);
+}
+.where b,
+.where small {
+  display: block;
+}
+.away {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  padding: 0 6px;
 }
 .bigpack {
   width: 230px;

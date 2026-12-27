@@ -20,6 +20,8 @@ const { pathToFileURL } = require('url');
 const steam = require('./steam');
 const epic = require('./epic');
 const others = require('./others');
+const consoles = require('./consoles');
+const xbox = require('./xbox');
 const procs = require('./procs');
 const friends = require('./friends');
 const presence = require('./presence');
@@ -29,6 +31,7 @@ const account = require('./account');
 const share = require('./share');
 const phone = require('./phone');
 const chat = require('./chat');
+const ingame = require('./ingame');
 const cards = require('./card');
 const { isCreator } = require('./creator');
 const P = require('./progress');
@@ -144,6 +147,7 @@ async function refresh() {
   for (const g of main) if (!own[g.store]) g.guest = true;
   ach.use(path.join(DATA, 'achievements'), st.account, steamPath);
   for (const g of main) if (g.store === 'steam') g.ach = ach.counts(g.id) || g.ach;
+  seatXbox();
   shelve();
   findArt();
   loadJoined(account.name() ? account.steam() : st.account);
@@ -164,6 +168,7 @@ async function refresh() {
       });
   }
 }
+const seatXbox = () => xbox.use(account.state() === 'in' ? account.name() || 'here' : null);
 const friendCount = () => {
   const f = readJson(FRIENDS);
   return f && f.account === lib.steam.account && Array.isArray(f.list) ? f.list.length : 0;
@@ -173,21 +178,31 @@ const friendCount = () => {
 function shelve() {
   const mine = !lib.steam.account || lib.steam.own,
     ready = account.state() === 'in';
+  others.alias(consoles.aliases(S));
   if (mine && ready && others.mark(S)) save();
   const more = others.games(S);
-  if (!mine) for (const g of more) if (!S.known[g.key]) g.guest = true;
-  lib.games = [...main, ...more];
+  if (!mine) for (const g of more) if (!S.known[g.key] && !S.titles[g.key]) g.guest = true;
+  lib.games = [...main, ...consoles.shelve(S, main, more)];
   lib.services = others.services();
-  if (ready) P.raise(S, lib.games, mine ? { friends: friendCount(), rare: ach.rare() } : {});
+  if (ready) P.raise(S, lib.games, mine ? { friends: friendCount(), rare: ach.rare() + consoles.rare(S) } : {});
 }
-let drawing = false;
+let drawing = false,
+  drawAgain = null,
+  drawWait = 60;
 function findArt() {
   if (drawing || account.state() !== 'in') return;
   drawing = true;
+  clearTimeout(drawAgain);
+  let more = false;
   others
     .findPictures(() => S)
-    .then(changed => {
-      if (!changed) return;
+    .then(r => {
+      more = r.more;
+      // A store was busy. The app waits longer each time, up to an hour.
+      if (r.changed) drawWait = 60;
+      if (r.again) drawAgain = setTimeout(findArt, drawWait * 1000);
+      if (r.again) drawWait = Math.min(3600, drawWait * 2);
+      if (!r.changed) return;
       save();
       shelve();
       push('library', view());
@@ -195,6 +210,7 @@ function findArt() {
     .catch(() => {})
     .finally(() => {
       drawing = false;
+      if (more) findArt();
     });
 }
 // Every few seconds: who is signed in to Steam, and what the player's own status is. If somebody else signs in while the app is
@@ -311,8 +327,8 @@ function allowed(p) {
   return rest;
 }
 function publicState() {
-  const { cards, foils, seen, badges, totals, profile, meta, collections, settings } = S;
-  return { cards, foils, seen, badges, totals, profile: allowed(profile), meta, collections, settings };
+  const { cards, foils, seen, badges, totals, profile, meta, collections, settings, xbox: linked } = S;
+  return { cards, foils, seen, badges, totals, profile: allowed(profile), meta, collections, settings, xbox: linked };
 }
 // Every change to progress goes through here, so level rewards are always paid exactly once.
 function change(fn) {
@@ -330,6 +346,7 @@ const game = k => {
 };
 const push = (ch, d) => {
   if (win && !win.isDestroyed()) win.webContents.send(ch, d);
+  if (['chat', 'ach'].includes(ch)) ingame.send(ch, d);
 };
 
 // ---- input cleaning ----
@@ -392,6 +409,10 @@ const SETTINGS = {
   share: bool,
   shareGames: bool,
   shareAsked: bool,
+  overlay: bool,
+  overlayHint: bool,
+  overlayKeys: v => (ingame.KEYS.includes(v) ? v : undefined),
+  overlaySteam: v => (ingame.KEYS.includes(v) ? v : undefined),
   view: id,
   tile: v => num(v, 110, 260),
   sort: id,
@@ -432,7 +453,7 @@ function fromOnline(d) {
     assign(o, src, rules);
     return o;
   };
-  const { link, epicFriends, ...s } = others.tidy(normalize({ ...d }));
+  const { link, epicFriends, ...s } = consoles.tidy(others.tidy(normalize({ ...d })));
   return {
     ...s,
     profile: checked(d.profile, PROFILE),
@@ -448,12 +469,14 @@ function fromOnline(d) {
 const isPicture = b =>
   /^(89504e47|ffd8ff|47494638)/.test(b.toString('hex', 0, 4)) ||
   (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP');
+let wasIn = false;
 const accountHooks = {
   save: () => S,
   flush,
   clean: fromOnline,
   use(s) {
     S = normalize(s);
+    seatXbox();
     shelve();
     if (P.payLevels(S, sum().level).gained) save();
     flush();
@@ -508,7 +531,13 @@ const accountHooks = {
     fs.writeFileSync(path.join(USER, path.basename(n)), b);
     push('library', view());
   },
-  changed: s => push('acct', s),
+  changed(s) {
+    push('acct', s);
+    // Somebody just signed in, so their games may still need pictures.
+    const now = account.state() === 'in';
+    if (now && !wasIn) findArt();
+    wasIn = now;
+  },
   focus: () => show(),
 };
 
@@ -576,6 +605,17 @@ function small(kind, name, width) {
   shrunk[kind] = { name, data };
   return data;
 }
+const xboxLatest = n =>
+  xbox
+    .latest(n)
+    .map(({ id: i, ...x }) => ({ k: consoles.titleKey(S, i), ...x }))
+    .filter(x => x.k);
+// The games whose list of achievements is on this PC.
+const listed = () =>
+  lib.games
+    .filter(g => !S.meta[g.key]?.hidden)
+    .map(g => (g.store === 'steam' ? g : { ...g, file: g.xbox && g.ach && xbox.listFile(g.xbox) }))
+    .filter(g => g.store === 'steam' || g.file);
 function phoneData() {
   if (!lib.games.length) return null;
   const f = readJson(FRIENDS),
@@ -588,7 +628,7 @@ function phoneData() {
     owner,
     version: app.getVersion(),
     friends: mine,
-    latest: ach.latest(60),
+    latest: [...ach.latest(60), ...xboxLatest(60)].sort((a, b) => b.at - a.at).slice(0, 60),
     edited: Math.max(phone.edited(), S.edited),
     pictures: { avatar: small('avatar', S.profile.avatarFile, 320), background: small('background', S.profile.backgroundFile, 1280) },
   });
@@ -613,7 +653,7 @@ function fromPhone({ fields, photos, at }) {
 // ---- achievements ----
 const steamGame = k => {
   const g = game(k);
-  if (g.store !== 'steam') throw new Error('Only Steam shares achievements with other apps.');
+  if (g.store !== 'steam') throw new Error('This game doesn’t share its list of achievements.');
   return g;
 };
 const achFor = d => d && { ...d, private: d.shared === false && ach.isPrivate() };
@@ -632,6 +672,41 @@ function achFilled() {
   if (account.state() === 'in') P.raise(S, lib.games);
   if (account.ready()) change(() => null);
   push('library', view());
+}
+
+// ---- Xbox ----
+const xboxHooks = {
+  changed: s => push('xbox', s),
+  ready: () => account.state() === 'in',
+  wanted: x => S.xbox.id === x,
+  linked(x) {
+    consoles.link(S, x);
+    changedConsole();
+  },
+  games(answer) {
+    if (consoles.take(S, answer)) changedConsole();
+  },
+  list(i, totals, fresh) {
+    if (consoles.counted(S, i, totals)) {
+      save();
+      shelve();
+    }
+    const g = lib.games.find(x => x.xbox === i);
+    if (!g) return;
+    push('ach', { k: g.key, ach: g.ach, fresh });
+    phone.touch();
+    if (fresh.length) share.touch();
+  },
+  filled: achFilled,
+  focus: () => show(),
+};
+// After console games were added, changed or removed.
+function changedConsole() {
+  const old = sum().totalPacks;
+  shelve();
+  change(() => null);
+  push('library', { ...view(), newPacks: Math.max(0, sum().totalPacks - old), from: 'Xbox' });
+  findArt();
 }
 
 // ---- opening things outside the app ----
@@ -680,6 +755,10 @@ async function act(k, what) {
 }
 
 async function actOther(g, what) {
+  if (g.store === 'psn' && what === 'store') return openStore('https://store.playstation.com/en-us/search/' + encodeURIComponent(g.name));
+  if (g.store === 'xbox' && g.away && what === 'store')
+    return openStore('https://www.xbox.com/en-us/search/results/games?q=' + encodeURIComponent(g.name));
+  if (g.away && what !== 'store') throw new Error('This game is on your console, so it can’t be started from here.');
   if (what === 'play') {
     epicUntil = Date.now() + 180000;
     await others.play(g.key, {
@@ -763,15 +842,19 @@ function tick(look) {
 async function check(look) {
   const before = runningKeys();
   steamRun = await steam.runningAppId();
-  const due = !steamRun && Date.now() - epicLast > 90000 && lib.games.some(g => g.installed && others.isOther(g.key));
+  // Games started outside this app. Epic counts its own hours, so its games only matter here for the overlay.
+  const matters = g => g.installed && (others.isOther(g.key) || (g.store === 'epic' && S.settings.overlay !== false));
+  const due = !steamRun && Date.now() - epicLast > 60000 && lib.games.some(matters);
   if (epicRun.length ? !epicRun.every(x => x.pids.some(procs.alive)) : look || due || Date.now() < epicUntil) await scanEpic();
   if (epicRun.length) epicUntil = 0;
   const now = runningKeys();
+  ingame.running(now);
   const count = k => others.isOther(k) && !!S.known[k] && account.ready();
   if (others.tick(now.filter(count)) && others.settle(S)) save();
   if (now.join() === before.join()) return;
   push('running', now);
   beat();
+  if (before.some(k => !now.includes(k) && lib.games.some(g => g.key === k && g.xbox))) xbox.soon(20000);
   if (before.some(k => !now.includes(k)))
     setTimeout(async () => {
       const old = sum().totalPacks;
@@ -848,6 +931,7 @@ function store(buf, ext) {
 
 const chrome = () => (nativeTheme.shouldUseDarkColors ? { back: '#0a0e16', symbols: '#dfe7f5' } : { back: '#e9eef6', symbols: '#1a2436' });
 function applySettings() {
+  ingame.bind();
   nativeTheme.themeSource = { light: 'light', dark: 'dark' }[S.settings.mode] || 'system';
   if (app.isPackaged)
     app.setLoginItemSettings({
@@ -989,9 +1073,36 @@ const api = {
       quitting = true;
       setTimeout(() => app.quit(), 700);
     }),
-  achAll: () => ach.overview(),
-  achSaved: k => achFor(ach.saved(steamGame(k).id)),
-  achLoad: async k => achFor(await ach.load(steamGame(k).id)),
+  achAll: () => ({ ...ach.overview(), xbox: xbox.overview() }),
+  achSaved: k => (game(k).xbox ? xbox.saved(game(k).xbox) : achFor(ach.saved(steamGame(k).id))),
+  achLoad: async k => (game(k).xbox ? xbox.load(game(k).xbox) : achFor(await ach.load(steamGame(k).id))),
+  xboxState: () => xbox.current(),
+  xboxConnect: () => void xbox.connect().catch(e => push('xbox', { ...xbox.current(), error: e.message })),
+  xboxCancel: () => xbox.cancel(),
+  xboxCheck: async () => {
+    await xbox.check(true);
+    return xbox.current();
+  },
+  xboxForget: () => {
+    consoles.unlink(S);
+    xbox.forget();
+    changedConsole();
+    return xbox.current();
+  },
+  typedAdd: (store, form) => {
+    const k = consoles.add(S, store, form);
+    changedConsole();
+    return k;
+  },
+  typedEdit: (k, form) => {
+    consoles.edit(S, game(k).key, form);
+    changedConsole();
+    return k;
+  },
+  typedRemove: k => {
+    consoles.remove(S, game(k).key);
+    changedConsole();
+  },
   accountState: () => account.current(),
   accountNew: (name, pass) => account.create(name, pass),
   accountIn: (name, pass) => account.enter(name, pass),
@@ -1019,7 +1130,12 @@ const api = {
   },
   accountPass: (old, pass) => account.password(old, pass),
   accountOut: () => account.out(),
-  accountDelete: pass => account.erase(pass),
+  accountDelete: async pass => {
+    const name = account.name();
+    const r = await account.erase(pass);
+    xbox.clear(name);
+    return r;
+  },
   accountFile: async (name, code) => {
     const r = await dialog.showSaveDialog(win, {
       defaultPath: 'gaming-center-recovery-code.txt',
@@ -1047,6 +1163,18 @@ const api = {
   chatState: () => chat.current(),
   chatPlace: (box, id) => chat.place(box, id ? steamId(id) : null),
   chatHide: leaving => chat.hide(leaving === true),
+  overState: () => ingame.state(),
+  overFree: keys => ingame.free(keys),
+  overClose: () => ingame.close(),
+  overTab: t => ingame.setTab(t),
+  overNote: (k, t) => ingame.setNote(k, t),
+  overApp: () => {
+    ingame.close();
+    show();
+  },
+  overChat: (box, id) => (box && ingame.isOpen() ? chat.place(box, id ? steamId(id) : null, ingame.window()) : chat.hide(true, true)),
+  overWeb: box => (box && ingame.isOpen() ? ingame.web.place(box) : ingame.web.hide()),
+  webGo: (what, text) => ingame.web.go(what, text),
   chatReload: () => chat.reload(),
   chatSignOut: () => chat.signOut(),
   steamFriend: (id, what) =>
@@ -1082,17 +1210,21 @@ const api = {
       if (S.settings[k] !== undefined) set[k] = S.settings[k];
     }
     // What belongs to the account stays as it is.
-    S = others.tidy(
-      normalize({
-        ...s,
-        profile: clean,
-        settings: set,
-        epicFriends: undefined,
-        link: S.link,
-        sync: S.sync,
-        peak: S.peak,
-        edited: S.edited,
-      }),
+    S = consoles.tidy(
+      others.tidy(
+        normalize({
+          ...s,
+          profile: clean,
+          settings: set,
+          epicFriends: undefined,
+          link: S.link,
+          sync: S.sync,
+          peak: S.peak,
+          edited: S.edited,
+          xbox: S.xbox,
+          titles: S.titles,
+        }),
+      ),
     );
     shelve();
     save();
@@ -1167,7 +1299,10 @@ function create() {
   win.once('ready-to-show', () => {
     if (!process.argv.includes('--hidden') || !S.settings.tray) win.show();
   });
+  win.on('blur', () => ingame.bind());
+  win.on('closed', () => ingame.end());
   win.on('focus', () => {
+    ingame.bind();
     beat();
     account.looked();
     if (Date.now() - epicLast > 20000) tick(true);
@@ -1203,7 +1338,20 @@ app.whenReady().then(async () => {
   protocol.handle('gc', serve);
   S = load();
   others.start(path.join(DATA, 'others.json'));
+  xbox.start(DATA, xboxHooks);
   account.start(DATA, accountHooks);
+  ingame.start({
+    settings: () => S.settings,
+    ready: () => account.ready(),
+    game: k => lib.games.find(g => g.key === k) || null,
+    focused: () => !!win && !win.isDestroyed() && win.isFocused(),
+    state: k => ({ profile: publicState().profile, motion: S.settings.motion, notes: S.meta[k]?.notes || '' }),
+    note: (k, t) => {
+      if (t !== (S.meta[k]?.notes || '')) api.meta(k, { notes: t });
+    },
+    // Notes written in the overlay show up in the app too.
+    closed: () => push('library', view()),
+  });
   steamPath = await steam.findSteam();
   applySettings();
   create();
@@ -1224,7 +1372,7 @@ app.whenReady().then(async () => {
     account: linkedSteam,
     data: phoneData,
     apply: fromPhone,
-    games: () => lib.games.filter(g => g.store === 'steam' && !S.meta[g.key]?.hidden),
+    games: listed,
     achDir: () => ach.folder(),
     call: share.asMe,
     changed: s => push('phone', s),

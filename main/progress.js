@@ -44,8 +44,9 @@ function levelFor(xp) {
 
 const earned = min => (min < 30 ? 0 : 1 + Math.floor((min - 30) / 60));
 const nextPackIn = min => (min < 30 ? 30 - min : 60 - ((min - 30) % 60));
+// Hours somebody typed in themselves don't pay out packs. Bought packs and daily drops work for those games too.
 const available = (s, g) =>
-  g.kind !== 'game' || g.guest ? 0 : Math.max(0, earned(g.minutes) + (s.bonus[g.key] || 0) - (s.opened[g.key] || 0));
+  g.kind !== 'game' || g.guest ? 0 : Math.max(0, (B.typed(g) ? 0 : earned(g.minutes)) + (s.bonus[g.key] || 0) - (s.opened[g.key] || 0));
 
 const rnd = () => crypto.randomInt(0, 2 ** 32) / 2 ** 32;
 function roll() {
@@ -247,6 +248,9 @@ const blank = () => ({
   known: {}, // games from other services, see others.js
   played: {}, // the minutes counted for them
   worlds: {},
+  xbox: {}, // the linked Xbox account, its games, and PlayStation games added by hand, see consoles.js
+  titles: {},
+  typed: {},
 });
 
 module.exports = {

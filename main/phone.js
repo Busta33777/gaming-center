@@ -59,6 +59,8 @@ function build({ save, library, sum, name, owner, version, friends, latest, pict
         name: str(g.name, 160),
         store: g.store,
         kind: g.kind,
+        ...(g.xbox ? { xbox: true } : {}),
+        ...(g.typed ? { typed: true } : {}),
         minutes: g.minutes,
         last: g.last,
         ...(g.installed ? { installed: true, size: g.size } : {}),
@@ -72,7 +74,7 @@ function build({ save, library, sum, name, owner, version, friends, latest, pict
     }),
   };
 }
-// Every achievement in every game, as short lists because there are thousands of them. The games played last go in first, in case
+// Every achievement in every game, from its saved file (g.file, or in dir), as short lists because there are thousands of them. The games played last go in first, in case
 // it ever gets too big.
 async function buildAch(dir, games) {
   const out = {},
@@ -80,7 +82,7 @@ async function buildAch(dir, games) {
   for (const g of order) {
     let d;
     try {
-      d = JSON.parse(await fs.promises.readFile(path.join(dir, g.id + '.json'), 'utf8'));
+      d = JSON.parse(await fs.promises.readFile(g.file || path.join(dir, g.id + '.json'), 'utf8'));
     } catch {
       continue;
     }

@@ -9,6 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
 const { image, str } = require('./card');
+const covers = require('./covers');
 
 // get: where to get the launcher. shop: where its games are.
 const SERVICES = {
@@ -489,7 +490,7 @@ function tidy(s) {
   s.known = o(s.known, (x, k) => {
     const n = isOther(k) && str(x?.n, 80);
     if (!n) return undefined;
-    const a = x.a && Object.fromEntries(['cap', 'hero', 'logo', 'head'].filter(p => image(x.a[p])).map(p => [p, x.a[p]]));
+    const a = x.a && Object.fromEntries(['cap', 'hero', 'logo', 'head', 'icon'].filter(p => image(x.a[p])).map(p => [p, x.a[p]]));
     return { n, ...(x.t > 0 ? { t: Math.floor(x.t) } : {}), ...(a ? { a } : {}) };
   });
   s.played = o(s.played, (x, k) => (isOther(k) ? whole(x) : undefined));
@@ -499,12 +500,18 @@ function tidy(s) {
 const offList = s => new Set(String(s.settings.noServices || '').split(','));
 
 // Adds what this PC found to the person's progress. Says whether anything changed.
+// titles: names that games found on this PC have in the library because they came from Xbox first, see aliases() in consoles.js.
+let titles = new Map();
+const alias = m => void (titles = m);
+const as = k => titles.get(k) || k;
+const raw = k => [...titles].find(([, v]) => v === k)?.[0] || k;
 function mark(s) {
   const off = offList(s);
   let changed = false;
   for (const g of now.games) {
-    if (off.has(g.key.split(':')[0]) || s.known[g.key]?.n === g.name) continue;
-    s.known[g.key] = { ...s.known[g.key], n: g.name };
+    const k = as(g.key);
+    if (off.has(k.split(':')[0]) || s.known[k]?.n === g.name) continue;
+    s.known[k] = { ...s.known[k], n: g.name };
     changed = true;
   }
   if (off.has('mc')) return changed;
@@ -527,16 +534,16 @@ function pictures(k, a = {}) {
   const d = DRAWN[k],
     l = p => (a[p] ? [a[p]] : []);
   if (d) return { cap: [`gc://app/img/${d}.svg`], hero: [`gc://app/img/${d}.svg`], logo: [], head: [`gc://app/img/${d}.svg`], icon: [] };
-  return { cap: l('cap'), hero: l('hero'), logo: l('logo'), head: l('head'), icon: [] };
+  return { cap: l('cap'), hero: l('hero'), logo: l('logo'), head: l('head'), icon: l('icon') };
 }
 // The library's games from these services, installed here or not.
 function games(s) {
   const off = offList(s),
-    here = new Map(now.games.map(g => [g.key, g]));
+    here = new Map(now.games.map(g => [as(g.key), g]));
   const list = new Map(Object.entries(s.known).map(([k, x]) => [k, x.n]));
-  for (const g of now.games) list.set(g.key, g.name);
+  for (const g of now.games) list.set(as(g.key), g.name);
   return [...list]
-    .filter(([k]) => isOther(k) && !off.has(k.split(':')[0]))
+    .filter(([k]) => isOther(k) && !titles.has(k) && !off.has(k.split(':')[0]))
     .map(([key, name]) => {
       const store = key.split(':')[0],
         x = s.known[key] || {},
@@ -549,7 +556,7 @@ function games(s) {
         name,
         via: nameOf(key),
         kind: 'game',
-        minutes: s.played[key] || 0,
+        minutes: (s.played[key] || 0) + (raw(key) === key ? 0 : s.played[raw(key)] || 0),
         recent: 0,
         last: x.t || 0,
         installed: !!g,
@@ -597,56 +604,51 @@ function settle(s, at = Date.now()) {
 }
 
 // ---- pictures ----
-// Many of these games are on Steam too, so their pictures come from Steam's public store. It is asked for the game's name only.
 const same = n =>
   plain(n)
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[^a-z0-9]/g, '');
-const ALSO = { overwatch2: 'Overwatch' }; // different names on Steam
-// get() gives the current progress, which may have been synced in the meantime.
+// Games that were looked up since the app started. One that is still without an icon is looked up again the next time it starts,
+// because stores add games and pictures later.
+const looked = new Set();
+// get() gives the current progress, which may have been synced in the meantime. It looks for games from the other services and from
+// consoles, see covers.js.
 async function findPictures(get, ask = fetch) {
-  let changed = false;
-  const want = Object.entries(get().known).filter(([k, x]) => !x.a && !DRAWN[k]);
+  let changed = false,
+    again = false,
+    down = 0;
+  const want = ['titles', 'known', 'typed'].flatMap(from =>
+    Object.entries(get()[from] || {})
+      .filter(([k, x]) => !DRAWN[k] && !(from === 'known' && get().titles?.[k]?.a))
+      .filter(([k, x]) => !x.a || (!looked.has(k + x.n) && !(from === 'titles' ? x.a.cap : x.a.icon)))
+      .map(([k, x]) => [from, k, x]),
+  );
   // The newest first, because somebody may just have added it.
-  for (const [k, x] of want.reverse().slice(0, 25)) {
-    try {
-      const load = async u => {
-        const r = await ask(u, { signal: AbortSignal.timeout(9000) });
-        if (!r.ok) throw new Error('busy');
-        return r.json();
-      };
-      const l =
-        (await load(`https://store.steampowered.com/api/storesearch/?l=english&cc=US&term=${encodeURIComponent(ALSO[same(x.n)] || x.n)}`))
-          .items || [];
-      const hit = l.find(i => i.type === 'app' && same(i.name) === same(ALSO[same(x.n)] || x.n)),
-        a = {};
-      if (hit) {
-        const q = {
-          ids: [{ appid: +hit.id }],
-          context: { language: 'english', country_code: 'US' },
-          data_request: { include_assets: true },
-        };
-        const d = await load(
-          'https://api.steampowered.com/IStoreBrowseService/GetItems/v1?input_json=' + encodeURIComponent(JSON.stringify(q)),
-        );
-        const v = d.response?.store_items?.[0]?.assets || {};
-        for (const [p, from] of Object.entries({ cap: 'library_capsule', hero: 'library_hero', logo: 'library_logo', head: 'header' })) {
-          const u =
-            v[from] &&
-            `https://shared.akamai.steamstatic.com/store_item_assets/${String(v.asset_url_format).split('?')[0].replace('${FILENAME}', v[from])}`;
-          if (image(u)) a[p] = u;
-        }
+  const now = want.reverse().slice(0, 25);
+  for (const [from, k, x] of now) {
+    const { art, sure, down: none } = await covers.look(x.n, ask),
+      found = Object.keys(art).length > 0;
+    // Not everybody answered, so this one is asked again later. If nobody did, there may be no internet.
+    if (!found && !sure) {
+      again = true;
+      if (none && ++down > 1) break;
+      continue;
+    }
+    looked.add(k + x.n);
+    const s = get(),
+      g = s[from]?.[k];
+    // It may have been renamed or removed in the meantime.
+    if (g && g.n === x.n && (!g.a || found)) {
+      const a = { ...g.a, ...art };
+      if (JSON.stringify(a) !== JSON.stringify(g.a)) {
+        s[from][k] = { ...g, a };
+        changed = true;
       }
-      const s = get();
-      if (s.known[k]) s.known[k] = { ...s.known[k], a };
-      changed = true;
-    } catch {
-      break; // asked again next time
     }
     await new Promise(r => setTimeout(r, 300));
   }
-  return changed;
+  return { changed, again, more: down < 2 && (changed || want.length > now.length) };
 }
 
 // ---- games people add themselves ----
@@ -699,7 +701,7 @@ const openApp = app => open(path.join(process.env.SystemRoot || 'C:\\Windows', '
 // link opens a web address or launcher link, file opens a program the way Explorer does, which also asks for permission if it must.
 async function play(key, { link, file }) {
   const p = local.paths[key],
-    r = key.startsWith('own:') ? p && { exe: p.exe, args: [] } : runs.get(key);
+    r = key.startsWith('own:') ? p && { exe: p.exe, args: [] } : runs.get(raw(key));
   if (!r || (r.exe && !fs.existsSync(r.exe))) throw new Error('This game isn’t on this PC any more. Press Rescan in Settings.');
   if (r.url) return link(r.url);
   if (r.app) return openApp(r.app);
@@ -720,7 +722,7 @@ function service(id, { link }) {
   if (x?.app) return openApp(x.app);
   return link(s.get);
 }
-const nameOf = key => runs.get(key)?.via || SERVICES[key.split(':')[0]]?.name || 'its launcher';
+const nameOf = key => runs.get(raw(key))?.via || SERVICES[key.split(':')[0]]?.name || 'its launcher';
 const services = () => now.services.map(({ id, found }) => ({ id, found }));
 
 module.exports = {
@@ -731,6 +733,7 @@ module.exports = {
   start,
   scan,
   tidy,
+  alias,
   mark,
   games,
   tick,

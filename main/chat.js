@@ -1,5 +1,5 @@
-// Steam Chat inside Gaming Center. Steam has no chat for other apps to use, so this shows Steam's own web chat in a panel of the
-// window. The player signs in on Steam's page, and nothing here reads the page, the messages or the password.
+// Steam Chat inside Gaming Center, in the app's window or in the in-game overlay. Steam has no chat for other apps to use, so this
+// shows Steam's own web chat in a panel. The player signs in on Steam's page, and nothing here reads the page, the messages or the password.
 const { app, BrowserWindow, Menu, WebContentsView, session, shell } = require('electron');
 
 // Only while working on the app: a pretend chat page to test with.
@@ -9,11 +9,15 @@ const SIGN_IN = 'https://login.steampowered.com';
 // How long the panel stays ready after leaving the page. Then it closes, to give the memory back.
 const KEEP = 10 * 60000;
 
+// Where each window keeps space for the panel. The overlay goes first.
+const at = { win: null, over: null };
 let win = null,
   view = null,
   tell = () => {},
+  watch = () => {},
+  over = null, // the overlay's window, while it shows the chat
+  holder = null, // the window the panel is in now
   want = null,
-  visible = false,
   ready = false,
   poll = null,
   closing = null,
@@ -54,7 +58,12 @@ function guard(c) {
     if (url === 'about:blank' || url === '')
       return {
         action: 'allow',
-        overrideBrowserWindowOptions: { parent: win, autoHideMenuBar: true, backgroundColor: '#171d25', webPreferences: { sandbox: true } },
+        overrideBrowserWindowOptions: {
+          parent: holder || win,
+          autoHideMenuBar: true,
+          backgroundColor: '#171d25',
+          webPreferences: { sandbox: true },
+        },
       };
     outside(url);
     return { action: 'deny' };
@@ -72,7 +81,7 @@ function guard(c) {
       ...(p.isEditable || p.selectionText ? [{ role: 'copy' }] : []),
       ...(p.isEditable ? [{ role: 'paste' }] : []),
     ];
-    if (items.length) Menu.buildFromTemplate(items).popup({ window: BrowserWindow.fromWebContents(c) || win });
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: BrowserWindow.fromWebContents(c) || holder || win });
   });
 }
 
@@ -88,9 +97,9 @@ function open() {
   view.setBackgroundColor('#171d25');
   view.setBorderRadius(12);
   view.setVisible(false);
-  win.contentView.addChildView(view);
   const c = view.webContents;
   guard(c);
+  watch(c);
   c.on('did-start-navigation', e => {
     if (e.isMainFrame && !e.isSameDocument) ready = false;
   });
@@ -153,8 +162,15 @@ function talk() {
 }
 function show() {
   if (!view) return;
-  const on = visible && state.state !== 'error' && state.state !== 'off';
-  view.setVisible(on);
+  const w = at.over && over ? over : win,
+    box = w === win ? at.win : at.over;
+  if (holder !== w) {
+    if (holder && !holder.isDestroyed()) holder.contentView.removeChildView(view);
+    w.contentView.addChildView(view);
+    holder = w;
+  }
+  if (box) view.setBounds(box);
+  view.setVisible(!!box && state.state !== 'error' && state.state !== 'off');
 }
 function close() {
   clearInterval(poll);
@@ -163,7 +179,8 @@ function close() {
   view = null;
   ready = false;
   if (v) {
-    if (win && !win.isDestroyed()) win.contentView.removeChildView(v);
+    if (holder && !holder.isDestroyed()) holder.contentView.removeChildView(v);
+    holder = null;
     v.webContents.close();
   }
   set('off');
@@ -174,20 +191,25 @@ module.exports = {
     win = w;
     tell = changed;
     win.on('closed', () => {
-      win = view = null;
+      win = view = holder = null;
       clearInterval(poll);
       clearTimeout(closing);
     });
   },
   current: () => state,
+  // The overlay wants to know when Esc is pressed in here.
+  keys(fn) {
+    watch = fn;
+  },
   // Puts the panel over the space the page keeps for it. id: whose conversation to open, if any.
-  place(box, id) {
+  // w: the overlay's window, if the space is there.
+  place(box, id, w) {
     clearTimeout(closing);
     if (id) want = id;
-    visible = true;
-    if (!view) open();
     const n = v => Math.max(0, Math.round(+v) || 0);
-    view.setBounds({ x: n(box?.x), y: n(box?.y), width: n(box?.width), height: n(box?.height) });
+    if (w) over = w;
+    at[w ? 'over' : 'win'] = { x: n(box?.x), y: n(box?.y), width: n(box?.width), height: n(box?.height) };
+    if (!view) open();
     show();
     if (id) {
       talk();
@@ -195,13 +217,20 @@ module.exports = {
     }
     return state;
   },
-  hide(leaving) {
-    visible = false;
+  hide(leaving, inGame) {
+    const had = at[inGame ? 'over' : 'win'];
+    at[inGame ? 'over' : 'win'] = null;
     show();
     clearTimeout(closing);
-    if (leaving) closing = setTimeout(close, KEEP);
-    if (win && view) win.webContents.focus();
+    if (view && leaving && !at.win && !at.over) closing = setTimeout(close, KEEP);
+    if (win && view && had && !inGame && win.isFocused()) win.webContents.focus();
     return true;
+  },
+  // The overlay's window is about to go.
+  left() {
+    at.over = null;
+    show();
+    over = null;
   },
   reload() {
     strays = 0;

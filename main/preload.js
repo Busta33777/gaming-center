@@ -6,7 +6,11 @@ contextBridge.exposeInMainWorld('gc', {
     return r.ok;
   },
   on: (ch, fn) => {
-    if (['library', 'running', 'stuck', 'update', 'me', 'ach', 'share', 'phone', 'profile', 'chat', 'acct'].includes(ch))
+    if (
+      ['library', 'running', 'stuck', 'update', 'me', 'ach', 'share', 'phone', 'profile', 'chat', 'acct', 'xbox', 'over', 'web'].includes(
+        ch,
+      )
+    )
       ipcRenderer.on(ch, (_, d) => fn(d));
   },
 });

@@ -312,6 +312,19 @@ body.m {
   height: 100%;
   object-fit: cover;
 }
+.mcover > img.blur {
+  filter: blur(18px) saturate(1.25);
+  transform: scale(1.15);
+}
+.mcover > img.mbox2 {
+  inset: 14px 14px auto auto;
+  width: auto;
+  height: calc(100% - 28px);
+  object-fit: contain;
+  border-radius: 10px;
+  box-shadow: 0 8px 22px #0009;
+  z-index: 1;
+}
 .mhero > span,
 .mcover > div {
   position: relative;

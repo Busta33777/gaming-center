@@ -5,7 +5,7 @@
 const MAX_BADGE = 5;
 const LEVEL_GEMS = 25;
 // These belong to the PC, not to the person.
-const DEVICE = ['startup', 'tray', 'mode', 'sound', 'motion', 'tile'];
+const DEVICE = ['startup', 'tray', 'mode', 'sound', 'motion', 'tile', 'overlay', 'overlayHint', 'overlayKeys', 'overlaySteam'];
 // Only used by the PC itself, so they are never sent.
 const LOCAL = ['link', 'epicFriends'];
 
@@ -94,6 +94,9 @@ function merge(base, mine, theirs) {
     known: fields(b.known, m.known, t.known),
     played: adds(b.played, m.played, t.played),
     worlds: most(m.worlds, t.worlds),
+    xbox: same(obj(b.xbox), obj(m.xbox)) ? obj(t.xbox) : obj(m.xbox),
+    titles: fields(b.titles, m.titles, t.titles),
+    typed: fields(b.typed, m.typed, t.typed),
   };
   // Anything a newer version of the app added is passed on untouched.
   for (const [k, v] of Object.entries(fields(b, m, t))) if (!(k in out) && !LOCAL.includes(k)) out[k] = v;

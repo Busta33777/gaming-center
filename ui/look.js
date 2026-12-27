@@ -9,6 +9,10 @@ export const by = (l, id) => l.find(x => x.id === id);
 export const n0 = n => Math.round(n).toLocaleString('en-US');
 export const hrs = m =>
   !m ? 'Not played' : m < 60 ? `${m} min` : `${(m / 60).toLocaleString('en-US', { maximumFractionDigits: m < 6000 ? 1 : 0 })} h`;
+// Xbox doesn't share the time of its oldest games, and typed hours can be left empty.
+export const prize = g => (g.store === 'psn' ? 'Trophies' : 'Achievements');
+export const started = g => g.minutes > 0 || ((g.xbox || g.typed) && !!(g.last || g.ach?.got));
+export const playtime = g => (!g.minutes && started(g) ? 'Time unknown' : hrs(g.minutes));
 export const size = b => (!b ? '' : b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
 export const plural = (n, w) => `${n0(n)} ${w}${n === 1 ? '' : 's'}`;
 // Every service a game can come from: the tag, the full name, and the launcher as it is called in a sentence.
@@ -25,6 +29,7 @@ export const STORES = {
   riot: ['Riot', 'Riot Games', 'the Riot Client'],
   amazon: ['Amazon', 'Amazon Games', 'Amazon Games'],
   roblox: ['Roblox', 'Roblox', 'Roblox'],
+  psn: ['PlayStation', 'PlayStation', 'your PlayStation'],
   own: ['Added', 'Added by you', 'Windows'],
 };
 export const storeOf = g => STORES[g.store] || ['Other', 'Another service', 'its launcher'];
@@ -42,6 +47,9 @@ export function ago(t) {
   if (d < 30) return `${Math.floor(d)} days ago`;
   return new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', year: 'numeric', ...(d < 300 ? { day: 'numeric' } : {}) });
 }
+// Only box art, without a wide picture.
+export const boxed = g => !g.art.hero.length && !g.art.head.length && g.art.cap.length > 0;
+export const lastPlayed = g => (!g.last && started(g) && (g.typed || g.xbox) ? 'Unknown' : ago(g.last));
 export const I = {
   home: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z',
   lib: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
