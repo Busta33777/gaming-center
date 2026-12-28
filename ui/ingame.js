@@ -15,7 +15,7 @@ let O = null, // what main/ingame.js says: the game, since when, the keys
   noteTimer = null;
 
 const theme = () => {
-  for (const [k, v] of Object.entries(colors({ ...DEF, ...O.profile }, false))) document.documentElement.style.setProperty(k, v);
+  for (const [k, v] of Object.entries(colors(O.profile?.everywhere ? { ...DEF, ...O.profile } : DEF, false))) document.documentElement.style.setProperty(k, v);
   document.body.classList.toggle('still', O.motion === false);
 };
 const keys = k =>
@@ -101,7 +101,7 @@ const webHtml = g => `<form id="go" class="ig-bar">
           .join('')}</div>`
   }</div>`;
 const inner = () => ({ friends: friendsHtml, chat: chatHtml, web: () => webHtml(O.game) })[tab]();
-const foot = () => `<footer class="ig-foot"><button class="btn" data-act="app">${art.logo(18, 'igl')}Open Gaming Center</button>
+const foot = () => `<footer class="ig-foot"><button class="btn" data-act="app">${art.logo(18, 'igl')}Open Rovex</button>
   <button class="btn ${sure ? 'halt' : ''}" data-act="stop">${ic('stop')}${sure ? 'Close it without saving?' : 'Force stop game'}</button>
   <span class="grow"></span><span class="mut ig-k">${keys(O.keys)} or ${keys('Esc')} to go back</span></footer>`;
 
@@ -260,7 +260,7 @@ if (HINT) {
   document.documentElement.classList.add('hint');
   O = await gc.call('overState');
   theme();
-  document.body.innerHTML = `<div class="ig-h">${art.logo(40, 'igh')}<div><b>Gaming Center</b><small>${keys(O.keys)} opens it while you play</small></div></div>`;
+  document.body.innerHTML = `<div class="ig-h">${art.logo(40, 'igh')}<div><b>${art.NAME}</b><small>${keys(O.keys)} opens it while you play</small></div></div>`;
 } else {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]');

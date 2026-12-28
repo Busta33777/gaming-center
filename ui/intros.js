@@ -1,20 +1,18 @@
 // The opening animations people can pick from in Settings. Each one is some markup, its length and its sounds; the movement and
 // its timings are in style.css under the same name. Whatever has data-hole is where the app shows through at the end.
 // what: { name (who is signed in, already safe to use as HTML; empty if nobody is), level (empty too), covers (pictures of the most played games), logo(size, id) }
+import { mark, NAME } from './art.js';
+
 const hello = what => (what.name ? `<span>Welcome back, ${what.name}</span>` : '');
-const word = what => `<div class="iw2"><b>Gaming Center</b>${hello(what)}</div>`;
+const word = what => `<div class="iw2"><b>${NAME}</b>${hello(what)}</div>`;
 
 // ---- letters made of blocks, for Arcade ----
 const LETTERS = {
-  G: '01110 10001 10000 10111 10001 10001 01110',
-  A: '01110 10001 10001 11111 10001 10001 10001',
-  M: '10001 11011 10101 10101 10001 10001 10001',
-  I: '11111 00100 00100 00100 00100 00100 11111',
-  N: '10001 11001 10101 10011 10001 10001 10001',
-  C: '01110 10001 10000 10000 10000 10001 01110',
-  E: '11111 10000 10000 11110 10000 10000 11111',
-  T: '11111 00100 00100 00100 00100 00100 00100',
   R: '11110 10001 10001 11110 10100 10010 10001',
+  O: '01110 10001 10001 10001 10001 10001 01110',
+  V: '10001 10001 10001 10001 10001 01010 00100',
+  E: '11111 10000 10000 11110 10000 10000 11111',
+  X: '10001 10001 01010 00100 01010 10001 10001',
 };
 function blocks(lines, id) {
   const wide = Math.max(...lines.map(l => l.length)) * 6 - 1,
@@ -40,10 +38,10 @@ const tile = (what, i) => what.covers[i % what.covers.length] || what.logo(56, '
 
 export const intros = [
   {
-    // The logo assembles like the machine it is drawn from: disc, G, then the arm swings round and locks.
+    // The ribbon is drawn in one go, from the foot of the R to the tip of the X, then the other arm crosses behind it.
     id: 'machine',
-    name: 'Machine',
-    about: 'The logo builds itself',
+    name: 'Ribbon',
+    about: 'The logo draws itself',
     ms: 2600,
     sounds: [
       [
@@ -67,11 +65,14 @@ export const intros = [
         0.045,
       ],
     ],
-    html: what => `<div class="iglow"></div><div class="istage"><div class="ilogo" data-hole><i class="iring"></i><i class="iring two"></i><svg viewBox="0 0 256 256"><defs><linearGradient id="ing" x1=".15" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#0b1a38"/><stop offset=".5" stop-color="#124a94"/><stop offset="1" stop-color="#25b4f2"/></linearGradient></defs>
-<circle class="idisc" cx="128" cy="128" r="124" fill="url(#ing)"/><path class="iarc" pathLength="100" d="M181 83 A69 69 0 1 0 197 128" fill="none" stroke="#fff" stroke-width="25" stroke-linecap="round"/>
-<g class="iarm"><path d="M112 114 L190 109 A21 21 0 0 1 193 150 L118 146 Z" fill="#fff"/><circle cx="193" cy="129" r="29" fill="#fff"/><circle cx="193" cy="129" r="14" fill="#1a78c4"/></g>
-<g class="ihub"><circle cx="116" cy="130" r="32" fill="#fff"/><circle cx="116" cy="130" r="19" fill="none" stroke="#124a94" stroke-width="7"/></g></svg></div>
-<div class="iword"><b>Gaming Center</b>${hello(what)}</div></div>`,
+    html: what => {
+      const m = mark('ing');
+      return `<div class="iglow"></div><div class="istage"><div class="ilogo" data-hole><i class="iring"></i><i class="iring two"></i><svg viewBox="40 40 1640 930"><defs>${m.defs}
+<mask id="ingm" maskUnits="userSpaceOnUse" x="0" y="0" width="1720" height="1000"><path class="iarc" pathLength="100" d="M90 960C230 700 230 430 380 270C520 100 820 60 885 280C920 440 800 540 690 525C560 520 500 580 560 690C640 850 860 960 1040 800C1220 640 1360 200 1680 90"/></mask>
+<mask id="ingn" maskUnits="userSpaceOnUse" x="0" y="0" width="1720" height="1000"><path class="iarc bk" pathLength="100" d="M780 60C1000 180 1200 600 1360 780C1460 880 1560 900 1700 920"/></mask></defs>
+<g mask="url(#ingn)">${m.back}</g><g mask="url(#ingm)">${m.front}</g></svg></div>
+<div class="iword"><b>${NAME}</b>${hello(what)}</div></div>`;
+    },
     thumb: what => `<i class="th-ring"></i>${what.logo(46, 'th1')}`,
   },
   {
@@ -154,8 +155,8 @@ export const intros = [
       ],
     ],
     html: what =>
-      `<div class="istg ar"><div class="ar-tube"><i class="ar-sun"></i><i class="ar-floor"></i><div class="ar-mid"><div class="ar-word" data-hole>${blocks(['GAMING', 'CENTER'], 'arw')}</div><div class="ar-load"><i></i></div><p>${what.name ? `<b>Player 1</b><span>${what.name}</span>` : ''}${what.level ? `<b>Level</b><span>${what.level}</span>` : ''}</p></div><i class="ar-lines"></i></div></div>`,
-    thumb: () => `<i class="th-floor"></i>${blocks(['GC'], 'th3')}`,
+      `<div class="istg ar"><div class="ar-tube"><i class="ar-sun"></i><i class="ar-floor"></i><div class="ar-mid"><div class="ar-word" data-hole>${blocks(['ROVEX'], 'arw')}</div><div class="ar-load"><i></i></div><p>${what.name ? `<b>Player 1</b><span>${what.name}</span>` : ''}${what.level ? `<b>Level</b><span>${what.level}</span>` : ''}</p></div><i class="ar-lines"></i></div></div>`,
+    thumb: () => `<i class="th-floor"></i>${blocks(['RX'], 'th3')}`,
   },
   {
     // The player's most played games fly in as a wall, then get pulled into the logo.

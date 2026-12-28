@@ -1,4 +1,4 @@
-// The window people see while Gaming Center installs or updates. It only shows what is going on: the installer does the work, and
+// The window people see while Rovex installs or updates. It only shows what is going on: the installer does the work, and
 // this looks at how much of the app has arrived.  window.exe <installer's process> <installer's temporary folder>
 // <install folder> <size of the app in KB> <version> <new or update>
 // It also closes the app before its files are replaced or removed:  window.exe close <the app's program> <seconds to wait first>
@@ -17,11 +17,11 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 
-[assembly: AssemblyTitle("Gaming Center Setup")]
-[assembly: AssemblyProduct("Gaming Center")]
+[assembly: AssemblyTitle("Rovex Setup")]
+[assembly: AssemblyProduct("Rovex")]
 
 static class Setup {
-  const string App = "Gaming Center";
+  const string App = "Rovex";
   [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool ShutdownBlockReasonCreate(IntPtr window, string why);
 

@@ -14,7 +14,7 @@ const { image, str } = require('./card');
 
 // Only a server on this same PC can stand in for Microsoft, for testing.
 const LOCAL = /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.GC_XBOX_URL || '') ? process.env.GC_XBOX_URL : null;
-// The number Microsoft gave Gaming Center. It isn't a secret: it only names the app on Microsoft's page.
+// The number Microsoft gave Rovex. It isn't a secret: it only names the app on Microsoft's page.
 const CLIENT = LOCAL ? '00000000-0000-0000-0000-000000000000' : /^[0-9a-f-]{36}$/.test(pkg.xbox?.client || '') ? pkg.xbox.client : null;
 const SCOPE = 'XboxLive.signin XboxLive.offline_access';
 const url = (host, rest) => (LOCAL ? `${LOCAL}/${host}${rest}` : `https://${host}${rest}`);
@@ -28,7 +28,7 @@ const NEW = 2 * 86400000; // older unlocks aren't announced
 let file = null,
   dir = null,
   hooks = null,
-  kept = {}, // per Gaming Center account: { key, id, name }
+  kept = {}, // per Rovex account: { key, id, name }
   who = null,
   pass = null, // the short-lived ticket for Xbox: { id, auth, until }
   now = { wait: false, busy: false, error: '', at: 0, left: 0 },
@@ -68,7 +68,7 @@ async function ask(where, { method = 'GET', headers = {}, body } = {}) {
   }
   if (r.status === 429) {
     resting = Date.now() + Math.min(3600000, Math.max(REST, (+r.headers.get('retry-after') || 0) * 1000));
-    throw new Error('Xbox is asking for a short break. Gaming Center will try again by itself.');
+    throw new Error('Xbox is asking for a short break. Rovex will try again by itself.');
   }
   const o = await r.json().catch(() => null);
   if (!r.ok || !o)
@@ -139,7 +139,7 @@ async function session(fresh) {
   return p;
 }
 async function xbox(host, rest, version, body) {
-  if (Date.now() < resting) throw new Error('Xbox is asking for a short break. Gaming Center will try again by itself.');
+  if (Date.now() < resting) throw new Error('Xbox is asking for a short break. Rovex will try again by itself.');
   const go = async p =>
     ask(url(host, rest.replace('{me}', `xuid(${p.id})`)), {
       method: body ? 'POST' : 'GET',
@@ -162,7 +162,7 @@ async function xbox(host, rest, version, body) {
 
 // ---- signing in ----
 const DONE = ok =>
-  `<!doctype html><html lang="en"><meta charset="utf-8"><title>Gaming Center</title><style>body{background:#0a0e16;color:#eef2f9;font:16px/1.5 system-ui,sans-serif;display:grid;place-content:center;min-height:90vh;margin:0;text-align:center}p{color:#a3afc3}</style><h1>${ok ? 'You’re signed in' : 'That didn’t work'}</h1><p>${ok ? 'You can close this tab and go back to Gaming Center.' : 'Close this tab and try again from Gaming Center.'}</p></html>`;
+  `<!doctype html><html lang="en"><meta charset="utf-8"><title>Rovex</title><style>body{background:#070512;color:#e9f3ff;font:16px/1.5 system-ui,sans-serif;display:grid;place-content:center;min-height:90vh;margin:0;text-align:center}p{color:#a3afc3}</style><h1>${ok ? 'You’re signed in' : 'That didn’t work'}</h1><p>${ok ? 'You can close this tab and go back to Rovex.' : 'Close this tab and try again from Rovex.'}</p></html>`;
 let trying = null;
 function stop(why) {
   const a = trying;
@@ -221,8 +221,8 @@ async function code() {
   return answer;
 }
 async function connect() {
-  if (!CLIENT) throw new Error('Xbox sign-in isn’t set up in this copy of Gaming Center yet.');
-  if (!who) throw new Error('Sign in to Gaming Center first.');
+  if (!CLIENT) throw new Error('Xbox sign-in isn’t set up in this copy of Rovex yet.');
+  if (!who) throw new Error('Sign in to Rovex first.');
   const by = who;
   tell({ wait: true, error: '' });
   try {
@@ -359,7 +359,7 @@ let index = {};
 const folder = () => (mine() ? path.join(dir, 'xbox-' + mine().id) : null);
 const listFile = id => (folder() && /^\d+$/.test(id) ? path.join(folder(), id + '.json') : null);
 const saved = id => (listFile(id) ? readJson(listFile(id)) : null);
-// Whose Xbox it is: the name of the Gaming Center account, so everybody on a shared PC has their own.
+// Whose Xbox it is: the name of the Rovex account, so everybody on a shared PC has their own.
 function use(name) {
   if (name === who) return;
   stop('Canceled.');

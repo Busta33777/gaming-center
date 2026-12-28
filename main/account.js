@@ -1,4 +1,4 @@
-// The Gaming Center account: signing in, linking Steam and Epic, and keeping progress the same on each of the person's PCs. The other
+// The Rovex account: signing in, linking Steam and Epic, and keeping progress the same on each of the person's PCs. The other
 // half is server/account.js, and how two PCs' progress is brought together is in merge.js.
 //
 // The password never leaves this PC. It is first turned into something else with scrypt, which is slow on purpose, and that is what
@@ -109,7 +109,7 @@ const stretch = (name, pass) =>
       (e, k) => (e ? bad(e) : ok(k.toString('hex'))),
     ),
   );
-const COMMON = /^(password|qwerty|letmein|iloveyou|welcome|gamingcenter|abc|12345|11111|00000)/i;
+const COMMON = /^(password|qwerty|letmein|iloveyou|welcome|gamingcenter|rovex|abc|12345|11111|00000)/i;
 function goodName(v) {
   const n = String(v || '').trim();
   if (!/^[a-z0-9_-]{3,20}$/i.test(n)) throw new Error('Use 3 to 20 letters, numbers, dashes or underscores for the username.');

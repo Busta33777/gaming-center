@@ -1,8 +1,10 @@
-# Gaming Center
+# Rovex
 
 A game launcher for Windows that puts your Steam, Epic, EA, Battle.net, Minecraft and other games in one library. Playing earns you booster packs with trading cards of your own games. The cards level you up, and you get a profile you can decorate however you want. There's an iPhone version too.
 
-**[Download Gaming Center](https://github.com/Busta33777/gaming-center/releases/latest/download/Gaming-Center-Setup.exe)** (Windows, free)
+Rovex used to be called Gaming Center. If you already have that, just update it. Your account and progress stay the same.
+
+**[Download Rovex](https://github.com/Busta33777/gaming-center/releases/latest/download/Rovex-Setup.exe)** (Windows, free)
 
 ![The home page, with the last game played at the top](screenshots/home.jpg)
 
@@ -24,11 +26,11 @@ MapleCat and their friends are made up for these pictures.
 1. Sign in to Steam, the Epic Games Launcher, or both on your PC.
 2. Download the file above and open it. It installs for your Windows account only, so you don't need administrator rights. You'll find it in the Start menu and on your desktop.
 3. Windows may show a warning, because the app isn't signed with a paid certificate. If you trust this download, choose More info, then Run anyway.
-4. Make a Gaming Center account with a username and password, then link your Steam and Epic accounts.
+4. Make a Rovex account with a username and password, then link your Steam and Epic accounts.
 
-If an older Gaming Center is still open, quit it first by right-clicking its icon near the clock. To uninstall, go to Installed apps in Windows Settings. Your progress is kept.
+If an older version is still open (it may still say Gaming Center), quit it first by right-clicking its icon near the clock. To uninstall, go to Installed apps in Windows Settings. Your progress is kept.
 
-If you'd rather not install anything, [Gaming-Center.exe](https://github.com/Busta33777/gaming-center/releases/latest/download/Gaming-Center.exe) is the whole app in one file.
+If you'd rather not install anything, [Rovex.exe](https://github.com/Busta33777/gaming-center/releases/latest/download/Rovex.exe) is the whole app in one file.
 
 Sign in with the same username on another PC and your level, cards, gems and profile come with you. When there's a new version, an Update button shows up at the top. The change log in Settings lists what changed in each one.
 
@@ -70,7 +72,7 @@ All the code is on this page, so you can read it or build the app yourself. Belo
 
 It runs `reg.exe`, a tool that comes with Windows, to look up which launchers and games are installed, who is signed in to Steam, and how fast your keyboard repeats held keys. To see which game is running, and to close it when you press Stop, it asks Windows directly. The code is in [`main/steam.js`](main/steam.js), [`main/others.js`](main/others.js) and [`main/procs.js`](main/procs.js).
 
-Steam and Epic share your playtime with the app, and Xbox will once linking is switched on. For everything else, Gaming Center counts the time itself by looking for running programs in that game's folder.
+Steam and Epic share your playtime with the app, and Xbox will once linking is switched on. For everything else, Rovex counts the time itself by looking for running programs in that game's folder.
 
 The in-game overlay is a normal window that sits on top of the game. It doesn't load anything into the game or read anything from it. See [`main/ingame.js`](main/ingame.js).
 
@@ -78,7 +80,7 @@ Xbox and PlayStation games are added by hand. Sony has no official way for other
 
 ### What it saves on your PC
 
-- Your progress, profile and settings, in `%APPDATA%\Gaming Center`.
+- Your progress, profile and settings, in `%APPDATA%\Gaming Center`. The folder kept the app's old name so nobody loses anything.
 - Once you sign in, keys for the online service. Windows locks them to your account on this PC. Your password is never saved.
 - If you link Xbox, a key from Microsoft that can only read Xbox, locked the same way. It stays on this PC, and Unlink in Settings deletes it.
 - If you use Steam Chat, Steam's own sign-in cookies, like a browser would. Signing out on the chat page deletes them.
@@ -94,7 +96,7 @@ Xbox and PlayStation games are added by hand. Sony has no official way for other
 - Your Microsoft and Xbox account, only if you link it, to read your games, playtime, achievements and game pictures. You can also remove the app's access in your Microsoft account.
 - Whatever pages you open in the overlay's browser. Searches go to Google. Pages can't use your camera, microphone or location, and they can't download files.
 - GitHub, to check for updates and to download one when you click Update.
-- Gaming Center's own online service, for your account, visiting friends and your phone. More on that below.
+- Rovex's own online service, for your account, visiting friends and your phone. More on that below.
 
 It never asks for your Steam or Epic password, or the one for any other game service. You only sign in on Steam's and Microsoft's own pages, and the app doesn't read those. There are no ads and no tracking.
 
@@ -111,7 +113,7 @@ If you forget your password, your recovery code or your linked Steam account get
 
 ### What friends can see
 
-Sharing is on once you link your Steam account. A copy of your profile goes online, and anyone signed in to Gaming Center can visit it.
+Sharing is on once you link your Steam account. A copy of your profile goes online, and anyone signed in to Rovex can visit it.
 
 They can see your Steam ID, name, level, badges, best cards, and how your profile looks and reads, along with the games, playtime and achievements in your showcases.
 
@@ -166,7 +168,7 @@ npm ci
 npm start
 ```
 
-To make your own `Gaming Center.exe` and `Gaming Center Setup.exe` in the `dist` folder:
+To make your own `Rovex.exe` and `Rovex Setup.exe` in the `dist` folder:
 
 ```
 npm run build
@@ -175,7 +177,7 @@ npm run build
 Your file won't match the download byte for byte, because things like build dates differ. Each release lists the SHA-256 of its official files, so you can check that you have the real one:
 
 ```
-Get-FileHash .\Gaming-Center-Setup.exe
+Get-FileHash .\Rovex-Setup.exe
 ```
 
 ## The online part
@@ -193,7 +195,7 @@ To run your own service:
 
 Copyright (C) 2026 Busta33777
 
-Gaming Center is free software under the [GNU General Public License, version 3](LICENSE). You can read, use, change and share it. If you share a changed version, it has to stay open source under the same license. It comes with no warranty.
+Rovex is free software under the [GNU General Public License, version 3](LICENSE). You can read, use, change and share it. If you share a changed version, it has to stay open source under the same license. It comes with no warranty.
 
 The fonts in `ui/fonts` have their own license, the SIL Open Font License, included next to them.
 

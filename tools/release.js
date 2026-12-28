@@ -1,6 +1,6 @@
 // Prepares an update for posting.  node tools/release.js <built exe> <built installer> <output folder>
 // What's new comes from main/changes.json, so every version ends up in the app's change log.
-// Writes Gaming-Center.exe, Gaming-Center-Setup.exe and latest.json, signed with the private key kept in %USERPROFILE%\.gaming-center (never share or upload that key).
+// Writes Rovex-Setup.exe and Rovex.exe for people, the same two files under the app's first name (older versions look for those), and latest.json, signed with the private key kept in %USERPROFILE%\.gaming-center (never share or upload that key).
 const fs = require('fs'),
   path = require('path'),
   crypto = require('crypto'),
@@ -69,7 +69,9 @@ n.setup.sig = crypto
   .sign(null, Buffer.from(JSON.stringify(['gaming-center-setup', n.version, n.setup.sha256, n.setup.size])), fs.readFileSync(KEY))
   .toString('base64');
 fs.mkdirSync(out, { recursive: true });
-fs.writeFileSync(path.join(out, 'Gaming-Center.exe'), b);
-fs.writeFileSync(path.join(out, 'Gaming-Center-Setup.exe'), i);
+for (const name of ['Rovex', 'Gaming-Center']) {
+  fs.writeFileSync(path.join(out, name + '.exe'), b);
+  fs.writeFileSync(path.join(out, name + '-Setup.exe'), i);
+}
 fs.writeFileSync(path.join(out, 'latest.json'), JSON.stringify(n, null, 2));
 console.log(`version ${n.version} ready to post, ${(n.size / 1e6).toFixed(0)} MB`);

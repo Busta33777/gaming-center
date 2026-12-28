@@ -10,6 +10,8 @@
   ${if} ${isUpdated}
     StrCpy $R1 "5"
   ${endIf}
+  ; The same app under its first name, before version 1.17.0.
+  ExecWait '"$PLUGINSDIR\close.exe" close "$INSTDIR\Gaming Center.exe" $R1'
   ${do}
     ClearErrors
     ExecWait '"$PLUGINSDIR\close.exe" close "$INSTDIR\${APP_EXECUTABLE_FILENAME}" $R1' $R0

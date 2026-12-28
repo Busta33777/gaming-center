@@ -1,5 +1,5 @@
 // Proving which Steam account somebody has. It happens on Steam's own page in the person's browser, so no Steam password ever comes
-// near this app. Used to link Steam to a Gaming Center account, and to get back in after a lost password.
+// near this app. Used to link Steam to a Rovex account, and to get back in after a lost password.
 const { shell } = require('electron');
 const http = require('http');
 const crypto = require('crypto');
@@ -7,7 +7,7 @@ const { ADDRESS, request } = require('./online');
 
 const hash = s => crypto.createHash('sha256').update(s).digest('hex');
 const DONE = ok =>
-  `<!doctype html><html lang="en"><meta charset="utf-8"><title>Gaming Center</title><style>body{background:#0a0e16;color:#eef2f9;font:16px/1.5 system-ui,sans-serif;display:grid;place-content:center;min-height:90vh;margin:0;text-align:center}p{color:#a3afc3}</style><h1>${ok ? 'Steam confirmed it’s you' : 'That didn’t work'}</h1><p>${ok ? 'You can close this tab and go back to Gaming Center.' : 'Close this tab and try again from Gaming Center.'}</p></html>`;
+  `<!doctype html><html lang="en"><meta charset="utf-8"><title>Rovex</title><style>body{background:#070512;color:#e9f3ff;font:16px/1.5 system-ui,sans-serif;display:grid;place-content:center;min-height:90vh;margin:0;text-align:center}p{color:#a3afc3}</style><h1>${ok ? 'Steam confirmed it’s you' : 'That didn’t work'}</h1><p>${ok ? 'You can close this tab and go back to Rovex.' : 'Close this tab and try again from Rovex.'}</p></html>`;
 
 let now = null; // the attempt that is waiting for the browser
 function stop(why) {

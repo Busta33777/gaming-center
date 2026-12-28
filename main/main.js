@@ -129,7 +129,7 @@ async function refresh() {
   await others.scan({ taken: first });
   if (ep.changed) writeJson(path.join(DATA, 'epic.json'), ep.saved);
   steamPath = st.path || null;
-  // Nothing in the save file, the profile editor or an imported backup can turn this on. Only the Gaming Center account that is
+  // Nothing in the save file, the profile editor or an imported backup can turn this on. Only the Rovex account that is
   // linked to the creator's own Steam account has it, and only while that Steam account is signed in.
   owner = !!st.signedIn && (!account.name() || account.steam() === st.signedIn) && (isCreator(st.signedIn) || account.creator());
   epicHere = ep.account;
@@ -479,7 +479,7 @@ function assign(target, src, rules) {
   }
 }
 
-// ---- the Gaming Center account ----
+// ---- the Rovex account ----
 // The Steam account to use online: the one on this PC, if it is the linked one.
 const linkedSteam = () =>
   account.state() === 'in' && lib.steam.account && lib.steam.account === account.steam() ? lib.steam.account : null;
@@ -985,7 +985,7 @@ function store(buf, ext) {
   return n;
 }
 
-const chrome = () => (nativeTheme.shouldUseDarkColors ? { back: '#0a0e16', symbols: '#dfe7f5' } : { back: '#e9eef6', symbols: '#1a2436' });
+const chrome = () => (nativeTheme.shouldUseDarkColors ? { back: '#070512', symbols: '#e2f0ff' } : { back: '#edebfb', symbols: '#150c33' });
 function applySettings() {
   ingame.bind();
   nativeTheme.themeSource = { light: 'light', dark: 'dark' }[S.settings.mode] || 'system';
@@ -996,8 +996,8 @@ function applySettings() {
       args: ['--hidden'],
     });
   if (S.settings.tray && !tray) {
-    tray = new Tray(nativeImage.createFromPath(path.join(UI, 'img', 'icon.png')).resize({ width: 16, height: 16 }));
-    tray.setToolTip('Gaming Center');
+    tray = new Tray(nativeImage.createFromPath(path.join(UI, 'img', 'tray.png')));
+    tray.setToolTip('Rovex');
     tray.on('click', show);
     trayMenu();
   } else if (!S.settings.tray && tray) {
@@ -1015,7 +1015,7 @@ function trayMenu() {
     Menu.buildFromTemplate([
       ...recent.map(g => ({ label: g.name.replace(/&/g, '&&'), click: () => act(g.key, 'play').catch(() => {}) })),
       { type: 'separator' },
-      { label: 'Open Gaming Center', click: show },
+      { label: 'Open Rovex', click: show },
       {
         label: 'Quit',
         click: () => {
@@ -1206,13 +1206,13 @@ const api = {
   },
   accountFile: async (name, code) => {
     const r = await dialog.showSaveDialog(win, {
-      defaultPath: 'gaming-center-recovery-code.txt',
+      defaultPath: 'rovex-recovery-code.txt',
       filters: [{ name: 'Text', extensions: ['txt'] }],
     });
     if (r.canceled) return false;
     fs.writeFileSync(
       r.filePath,
-      `Gaming Center recovery code\r\n\r\nUsername: ${str(name, 40)}\r\nRecovery code: ${str(code, 40)}\r\n\r\nUse it to set a new password if you forget yours. Don't share it.\r\n`,
+      `Rovex recovery code\r\n\r\nUsername: ${str(name, 40)}\r\nRecovery code: ${str(code, 40)}\r\n\r\nUse it to set a new password if you forget yours. Don't share it.\r\n`,
     );
     return true;
   },
@@ -1255,7 +1255,7 @@ const api = {
   freeGame: slug => openStore('https://store.epicgames.com/en-US/' + (/^[\w\-/]+$/.test(slug || '') ? 'p/' + slug : 'free-games')),
   backup: async () => {
     const r = await dialog.showSaveDialog(win, {
-      defaultPath: 'gaming-center-backup.json',
+      defaultPath: 'rovex-backup.json',
       filters: [{ name: 'Backup', extensions: ['json'] }],
     });
     if (r.canceled) return false;
@@ -1267,7 +1267,7 @@ const api = {
     const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Backup', extensions: ['json'] }] });
     if (r.canceled) return null;
     const s = readJson(r.filePaths[0]);
-    if (!s || s.v !== 1 || !s.cards) throw new Error('That file is not a Gaming Center backup.');
+    if (!s || s.v !== 1 || !s.cards) throw new Error('That file is not a Rovex backup.');
     const clean = {};
     assign(clean, allowed(s.profile), PROFILE);
     const set = {};
@@ -1311,7 +1311,7 @@ const api = {
 const BEFORE = /^(init|refresh|shown|changes|update\w+|account\w+|shareState|phoneState|chatState|chatHide)$/;
 ipcMain.handle('gc', async (e, name, ...args) => {
   if (!e.senderFrame?.url.startsWith('gc://app/') || !Object.hasOwn(api, name)) return { error: 'Not allowed.' };
-  if (!account.ready() && !BEFORE.test(name)) return { error: 'Sign in to Gaming Center first.' };
+  if (!account.ready() && !BEFORE.test(name)) return { error: 'Sign in to Rovex first.' };
   try {
     return { ok: await api[name](...args) };
   } catch (err) {
@@ -1348,7 +1348,7 @@ function create() {
     minHeight: 640,
     show: false,
     backgroundColor: chrome().back,
-    title: 'Gaming Center',
+    title: 'Rovex',
     icon: path.join(UI, 'img', 'icon.png'),
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#00000000', symbolColor: chrome().symbols, height: 44 },

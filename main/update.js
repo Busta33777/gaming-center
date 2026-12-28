@@ -157,7 +157,7 @@ const updateDir = () => path.join(app.getPath('userData'), 'update');
 
 // The installer runs once this copy has closed and saved everything. It replaces the installed app and opens it.
 async function runSetup(n, quit, args, back) {
-  const file = await fetchFile(n, { name: SETUP, ...n.setup }, path.join(updateDir(), 'Gaming Center Setup.exe'), back);
+  const file = await fetchFile(n, { name: SETUP, ...n.setup }, path.join(updateDir(), 'Rovex Setup.exe'), back);
   set({ state: 'restarting', version: n.version });
   app.once('quit', () => {
     const go = (f, a) => {
@@ -173,7 +173,7 @@ async function runSetup(n, quit, args, back) {
 }
 // Puts the app on this PC like any other program: in the Start menu, on the desktop and in Windows' list of apps.
 async function moveIn(quit) {
-  if (!portable) throw new Error('Gaming Center is already installed.');
+  if (!portable) throw new Error('Rovex is already installed.');
   if (busy) return state;
   if (!newest) await check();
   if (busy) return state;
@@ -250,9 +250,9 @@ async function install(quit) {
       fs.writeFileSync(t, '');
       fs.unlinkSync(t);
     } catch {
-      return back('Gaming Center can’t replace itself in this folder. Move it to your desktop and try again.');
+      return back('Rovex can’t replace itself in this folder. Move it to your desktop and try again.');
     }
-    const file = await fetchFile(n, { name: FILE, sha256: n.sha256, size: n.size }, path.join(updateDir(), 'Gaming Center.exe'), back);
+    const file = await fetchFile(n, { name: FILE, sha256: n.sha256, size: n.size }, path.join(updateDir(), 'Rovex.exe'), back);
     set({ state: 'restarting', version: n.version });
     await new Promise((ok, no) => {
       const c = spawn(file, ['--gc-replace=' + target], { detached: true, stdio: 'ignore', env: clear() });

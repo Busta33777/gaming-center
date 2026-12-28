@@ -1,5 +1,5 @@
 // Visiting other people. Sends this person's shared profile (see card.js for exactly what is in it) to the online service in
-// server/worker.js, and gets other people's. It uses the Steam account that is linked to the Gaming Center account. Turning sharing
+// server/worker.js, and gets other people's. It uses the Steam account that is linked to the Rovex account. Turning sharing
 // off deletes the online copy.
 const fs = require('fs');
 const path = require('path');

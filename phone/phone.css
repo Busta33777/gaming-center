@@ -10,7 +10,7 @@
 /* Before the first page is drawn. */
 @media (prefers-color-scheme: light) {
   :root:not(.dark) {
-    --bg: #e9eef6;
+    --bg: #edebfb;
   }
 }
 /* Opened from Safari's Home Screen icon the clock is always white, so it gets something dark behind it. */
@@ -20,7 +20,7 @@
   z-index: 8;
   inset: 0 0 auto;
   height: env(safe-area-inset-top);
-  background: #131a27;
+  background: #120a2e;
 }
 html {
   -webkit-text-size-adjust: 100%;
@@ -302,7 +302,7 @@ body.m {
   margin: 14px 0;
   border-radius: var(--r);
   overflow: hidden;
-  background: #1a2230;
+  background: #1a1240;
 }
 .mhero > img,
 .mcover > img {
@@ -767,7 +767,7 @@ body.m {
 }
 .mparts [aria-selected='true'] {
   color: var(--ink);
-  background: var(--grad);
+  background: var(--fill);
 }
 .m .ebody {
   overflow: visible;

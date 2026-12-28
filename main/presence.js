@@ -16,7 +16,7 @@ function decide({ net, account, active, page, game, idle, locked, picked }) {
   if (locked) return is('away', 'Away', 'This PC is locked.');
   if (idle >= AWAY_AFTER) return is('away', 'Away', 'You have been away from this PC for a few minutes.');
   if (picked === 'away') return is('away', 'Away', 'Your Steam status is set to Away.');
-  return is('online', 'Online', account ? 'You are signed in to Steam.' : 'You are using Gaming Center.');
+  return is('online', 'Online', account ? 'You are signed in to Steam.' : 'You are using Rovex.');
 }
 
 // The status picked in Steam's own friends window. Steam writes it to a file from time to time, so it can lag a little.

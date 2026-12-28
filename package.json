@@ -1,8 +1,8 @@
 {
   "name": "gaming-center",
-  "productName": "Gaming Center",
-  "version": "1.16.2",
-  "description": "Steam and Epic Games in one library, with levels, booster packs and a customizable profile.",
+  "productName": "Rovex",
+  "version": "1.17.0",
+  "description": "All your games. One fluid vertex. Steam, Epic and more in one library, with levels, booster packs and a customizable profile.",
   "author": "Busta33777",
   "license": "GPL-3.0-only",
   "homepage": "https://github.com/Busta33777/gaming-center",
@@ -49,25 +49,26 @@
       ]
     },
     "portable": {
-      "artifactName": "Gaming Center.exe"
+      "artifactName": "Rovex.exe"
     },
     "nsis": {
-      "artifactName": "Gaming Center Setup.exe",
+      "artifactName": "Rovex Setup.exe",
       "oneClick": true,
       "perMachine": false,
-      "shortcutName": "Gaming Center",
-      "uninstallDisplayName": "Gaming Center",
+      "shortcutName": "Rovex",
+      "uninstallDisplayName": "Rovex",
       "differentialPackage": false
     }
-  },
-  "updates": {
-    "repo": "Busta33777/gaming-center",
-    "key": "MCowBQYDK2VwAyEAdmvoZ/tVrL2HZGuiI8wfvYciGHxGvv5VQNjXAuONQvo="
   },
   "xbox": {
     "client": ""
   },
   "share": {
     "server": "https://gaming-center.gamingcenter.workers.dev"
+  },
+  "dataFolder": "Gaming Center",
+  "updates": {
+    "repo": "Busta33777/gaming-center",
+    "key": "MCowBQYDK2VwAyEAdmvoZ/tVrL2HZGuiI8wfvYciGHxGvv5VQNjXAuONQvo="
   }
 }

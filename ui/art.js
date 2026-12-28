@@ -1,17 +1,46 @@
 // Everything visual the person can pick from: logo, accents, themes, avatars, backgrounds, frames, titles.
 
-// Logo: a "G" built from a crank and linkage, on a deep-to-bright blue disc.
-// The logo without its round background.
-export const logoLines = `<path d="M181 83 A69 69 0 1 0 197 128" fill="none" stroke="#fff" stroke-width="25" stroke-linecap="round"/>
-<path d="M112 114 L190 109 A21 21 0 0 1 193 150 L118 146 Z" fill="#fff"/>
-<circle cx="116" cy="130" r="32" fill="#fff"/><circle cx="116" cy="130" r="19" fill="none" stroke="#124a94" stroke-width="7"/>
-<circle cx="193" cy="129" r="29" fill="#fff"/><circle cx="193" cy="129" r="14" fill="#1a78c4"/>`;
-export const logo = (size = 32, id = 'lg') => `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 256 256" aria-hidden="true">
-<defs><linearGradient id="${id}" x1=".15" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#0b1a38"/><stop offset=".5" stop-color="#124a94"/><stop offset="1" stop-color="#25b4f2"/></linearGradient></defs>
-<circle cx="128" cy="128" r="124" fill="url(#${id})"/>
-${logoLines}</svg>`;
+// Logo: an R and an X made of one ribbon. back is the arm of the X behind it, front the ribbon itself.
+export function mark(id = 'rx') {
+  const u = n => `url(#${id}${n})`;
+  return {
+    defs: `<linearGradient id="${id}x" gradientUnits="userSpaceOnUse" x1="850" y1="110" x2="1600" y2="910"><stop offset="0" stop-color="#4a94e6"/><stop offset="0.2" stop-color="#4663b8"/><stop offset="0.42" stop-color="#5433a6"/><stop offset="0.62" stop-color="#40309a"/><stop offset="0.8" stop-color="#4f79c4"/><stop offset="1" stop-color="#4cc8ec"/></linearGradient>
+<linearGradient id="${id}f" gradientUnits="userSpaceOnUse" x1="820" y1="400" x2="610" y2="580"><stop offset="0" stop-color="#33327f"/><stop offset="1" stop-color="#4a2fa6"/></linearGradient>
+<linearGradient id="${id}l" gradientUnits="userSpaceOnUse" x1="500" y1="170" x2="190" y2="910"><stop offset="0" stop-color="#381c90"/><stop offset="0.2" stop-color="#4a25b6"/><stop offset="0.36" stop-color="#6a2ce8"/><stop offset="0.56" stop-color="#6d78de"/><stop offset="0.76" stop-color="#3fb8e6"/><stop offset="1" stop-color="#2ff0ea"/></linearGradient>
+<linearGradient id="${id}s" gradientUnits="userSpaceOnUse" x1="420" y1="350" x2="270" y2="840"><stop offset="0" stop-color="#a99cff" stop-opacity="0"/><stop offset="0.35" stop-color="#8fb4ff" stop-opacity="0.5"/><stop offset="0.7" stop-color="#6ff0f2" stop-opacity="0.6"/><stop offset="1" stop-color="#6ff0f2" stop-opacity="0"/></linearGradient>
+<linearGradient id="${id}b" gradientUnits="userSpaceOnUse" x1="230" y1="420" x2="900" y2="470"><stop offset="0" stop-color="#7fb4ee"/><stop offset="0.25" stop-color="#35eee8"/><stop offset="0.6" stop-color="#2fe0ea"/><stop offset="0.85" stop-color="#45e0f6"/><stop offset="1" stop-color="#4c98ea"/></linearGradient>
+<linearGradient id="${id}d" gradientUnits="userSpaceOnUse" x1="850" y1="250" x2="780" y2="580"><stop offset="0" stop-color="#4f86d6" stop-opacity="0"/><stop offset="1" stop-color="#4f7bd2" stop-opacity="0.95"/></linearGradient>
+<linearGradient id="${id}u" gradientUnits="userSpaceOnUse" x1="560" y1="520" x2="850" y2="930"><stop offset="0" stop-color="#a94cfa"/><stop offset="0.2" stop-color="#b04dfa"/><stop offset="0.42" stop-color="#5d74dc"/><stop offset="0.7" stop-color="#38bfe8"/><stop offset="1" stop-color="#2ff2ea"/></linearGradient>
+<linearGradient id="${id}a" gradientUnits="userSpaceOnUse" x1="840" y1="820" x2="1600" y2="120"><stop offset="0" stop-color="#341c92"/><stop offset="0.2" stop-color="#4c25b8"/><stop offset="0.4" stop-color="#7d22f5"/><stop offset="0.62" stop-color="#8f48ff"/><stop offset="1" stop-color="#9a2cff"/></linearGradient>
+<linearGradient id="${id}h" gradientUnits="userSpaceOnUse" x1="1370" y1="190" x2="1130" y2="640"><stop offset="0" stop-color="#b9b4ff" stop-opacity="0.25"/><stop offset="0.45" stop-color="#c3c9ff" stop-opacity="0.8"/><stop offset="1" stop-color="#8f7cf5" stop-opacity="0"/></linearGradient>
+<linearGradient id="${id}w" gradientUnits="userSpaceOnUse" x1="420" y1="200" x2="820" y2="560"><stop offset="0" stop-color="#d8fbff" stop-opacity="0.35"/><stop offset="0.5" stop-color="#e6fbff" stop-opacity="0.95"/><stop offset="1" stop-color="#a9dcff" stop-opacity="0.7"/></linearGradient>
+<linearGradient id="${id}v" gradientUnits="userSpaceOnUse" x1="600" y1="470" x2="1200" y2="720"><stop offset="0" stop-color="#f0a8ff" stop-opacity="0.8"/><stop offset="0.45" stop-color="#dff6ff" stop-opacity="0.95"/><stop offset="1" stop-color="#bdf3ff" stop-opacity="0.75"/></linearGradient>
+<linearGradient id="${id}e" gradientUnits="userSpaceOnUse" x1="1620" y1="130" x2="1200" y2="700"><stop offset="0" stop-color="#c77bff" stop-opacity="0.3"/><stop offset="1" stop-color="#e2a6ff" stop-opacity="0.85"/></linearGradient>`,
+    back: `<path fill="${u('x')}" d="M790 94C930 118 1030 226 1190 428L1303 566C1440 744 1530 850 1648 903C1500 930 1380 906 1290 806C1230 744 1180 676 1100 574L946 384L860 240Z"/>`,
+    front: `<path fill="${u('f')}" d="M822 362C790 432 712 462 622 467C586 490 594 552 632 601C664 599 690 592 712 585C800 540 842 452 822 362Z"/>
+<path fill="${u('l')}" d="M75 913C176 720 208 500 280 372C340 228 440 157 560 157C634 157 694 176 730 212C600 212 504 258 440 398C388 514 372 640 312 756C262 870 172 916 75 913Z"/>
+<path fill="${u('s')}" d="M440 330C322 420 292 530 301 640C306 710 292 770 250 850C318 790 338 690 350 612C364 520 396 430 440 330Z"/>
+<path fill="${u('b')}" d="M75 913C166 740 206 476 300 306C384 160 530 78 680 80C846 82 950 190 949 322C947 452 848 552 712 585C796 536 842 446 822 360C796 244 690 166 560 167C440 168 340 246 285 390C226 540 190 716 75 913Z"/>
+<path fill="${u('d')}" d="M845 160C920 200 950 262 949 322C947 452 848 552 712 585C796 536 842 446 822 360Z"/>
+<path fill="${u('w')}" d="M400 226C450 168 510 147 570 147C710 149 824 246 844 366C856 456 806 540 712 585C796 536 836 446 818 362C792 246 690 168 560 167C500 167 446 186 400 226Z"/>
+<path fill="${u('a')}" d="M800 779C950 776 1040 680 1100 574C1190 416 1266 268 1370 188C1440 130 1540 108 1643 120C1530 190 1452 316 1392 418C1330 520 1262 636 1200 706C1120 796 1040 833 945 833C880 832 834 812 800 779Z"/>
+<path fill="${u('h')}" d="M1196 412C1250 316 1300 240 1368 190C1312 268 1300 340 1284 410C1264 494 1230 566 1160 640C1110 690 1060 700 1020 690C1090 610 1140 510 1196 412Z"/>
+<path fill="${u('e')}" d="M1643 120C1530 190 1452 316 1392 418C1330 520 1262 636 1200 706C1250 622 1310 520 1362 432C1430 312 1520 180 1643 120Z"/>
+<path fill="${u('u')}" d="M622 467C540 494 476 540 475 600C478 720 600 936 834 936C1010 936 1130 800 1200 706C1120 796 1040 833 945 833C780 830 660 690 612 584C588 526 596 482 622 467Z"/>
+<path fill="${u('v')}" d="M622 467C584 480 572 532 594 590C640 706 770 856 950 856C1050 854 1140 790 1200 706C1120 796 1040 833 945 833C780 830 660 690 612 584C590 528 598 484 622 467Z"/>`,
+  };
+}
+// size is its height. The ribbon is wide, so the picture is a third wider than that.
+export const logo = (size = 32, id = 'lg') => {
+  const m = mark(id);
+  return `<svg class="logo" width="${Math.round(size * 1.35)}" height="${size}" viewBox="40 -100 1640 1215" aria-hidden="true"><defs>${m.defs}</defs>${m.back}${m.front}</svg>`;
+};
+// The logo in white, for badges. It fits in 256 by 256.
+export const logoLines = `<g transform="translate(0 53) scale(.149)" fill="#fff"><path d="M790 94C930 118 1030 226 1190 428L1303 566C1440 744 1530 850 1648 903C1500 930 1380 906 1290 806C1230 744 1180 676 1100 574L946 384L860 240Z" opacity="0.55"/><path d="M822 362C790 432 712 462 622 467C586 490 594 552 632 601C664 599 690 592 712 585C800 540 842 452 822 362Z" opacity="0.5"/><path d="M75 913C176 720 208 500 280 372C340 228 440 157 560 157C634 157 694 176 730 212C600 212 504 258 440 398C388 514 372 640 312 756C262 870 172 916 75 913Z" opacity="0.75"/><path d="M75 913C166 740 206 476 300 306C384 160 530 78 680 80C846 82 950 190 949 322C947 452 848 552 712 585C796 536 842 446 822 360C796 244 690 166 560 167C440 168 340 246 285 390C226 540 190 716 75 913Z"/><path d="M800 779C950 776 1040 680 1100 574C1190 416 1266 268 1370 188C1440 130 1540 108 1643 120C1530 190 1452 316 1392 418C1330 520 1262 636 1200 706C1120 796 1040 833 945 833C880 832 834 812 800 779Z" opacity="0.85"/><path d="M622 467C540 494 476 540 475 600C478 720 600 936 834 936C1010 936 1130 800 1200 706C1120 796 1040 833 945 833C780 830 660 690 612 584C588 526 596 482 622 467Z"/></g>`;
+export const NAME = '<i class="wm">ROVEX</i>';
 
 export const accents = [
+  ['rovex', 'Aurora Wave', '#8000ff', '#00f5ff'],
   ['tide', 'Tide', '#3b8cff', '#2fd4f0'],
   ['cobalt', 'Cobalt', '#4a6bff', '#7aa2ff'],
   ['steamy', 'Harbor', '#66c0f4', '#1f74b8'],
@@ -56,6 +85,7 @@ export const accents = [
 
 export const bases = [
   // Behind everything, panels, buttons. The last three are the same theme in light mode.
+  ['void', 'Void Night', '#070512', '#120a2e', '#1e1446', '#edebfb', '#ffffff', '#dedaf6'],
   ['midnight', 'Midnight', '#0a0e16', '#131a27', '#1c2536', '#e9eef6', '#ffffff', '#dde5f1'],
   ['oled', 'Pure', '#000000', '#0c0d10', '#17191e', '#ffffff', '#f6f7f9', '#e8eaee'],
   ['graphite', 'Graphite', '#121315', '#1c1e21', '#282b30', '#ebebed', '#ffffff', '#dfe0e4'],
@@ -88,6 +118,11 @@ export const fonts = [
 
 // ---- backgrounds: a CSS background plus an optional moving or patterned layer ----
 export const backgrounds = [
+  [
+    'rovex',
+    'Aurora Wave',
+    'linear-gradient(#ffffff0c 1px,transparent 1px) 0 0/100% 132px,linear-gradient(90deg,#ffffff0c 1px,transparent 1px) 0 0/132px 100%,radial-gradient(70% 70% at 100% 60%,#0c5a78b0,transparent),radial-gradient(90% 80% at 0% 100%,#4a12a0c0,transparent),linear-gradient(160deg,#070512,#120a2e)',
+  ],
   ['deepsea', 'Deep Sea', 'radial-gradient(120% 90% at 80% 0%,#1767a8 0%,#0b2c55 40%,#050d1c 100%)', 'bubbles'],
   ['aurora', 'Northern Lights', 'linear-gradient(180deg,#04101c 0%,#07243a 55%,#0b3a3d 100%)', 'aurora'],
   ['starfield', 'Starfield', 'radial-gradient(90% 90% at 30% 20%,#232a5c 0%,#0b0f26 55%,#03040b 100%)', 'stars'],
@@ -884,8 +919,13 @@ export const columns = [
 // Ready-made looks: colors, background and style that go together.
 export const looks = [
   [
+    'rovex',
+    'Rovex',
+    { accent: 'rovex', base: 'void', background: 'rovex', effect: 'none', nameStyle: 'plain', panel: 'soft', font: 'sora' },
+  ],
+  [
     'classic',
-    'Gaming Center',
+    'Deep Sea',
     { accent: 'tide', base: 'midnight', background: 'deepsea', effect: 'none', nameStyle: 'plain', panel: 'soft', font: 'sora' },
   ],
   [

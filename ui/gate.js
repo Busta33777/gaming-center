@@ -1,4 +1,4 @@
-// The Gaming Center account: the page in front of the app until somebody is signed in, and the Account section in Settings.
+// The Rovex account: the page in front of the app until somebody is signed in, and the Account section in Settings.
 import * as art from './art.js';
 import { esc, n0, plural, ic } from './look.js';
 
@@ -34,7 +34,7 @@ const views = {
     ${A.loose ? `<p class="gkeep">${ic('cards')}<span>Your progress is still here: <b>level ${n0(A.here.level)}</b> and <b>${plural(A.here.cards, 'card')}</b>. It goes into your new account.</span></p>` : ''}
     ${problem()}<form data-form="new">${field('gname', 'Username', 'maxlength="20" autocomplete="username" required autofocus', '3 to 20 letters, numbers, dashes or underscores')}${secret('gpass', 'Password', 'new-password', PASS, 'At least 8 characters')}${secret('gpass2', 'Password again', 'new-password')}${submit('Create account')}</form>
     <p class="gswap">Already made one on another PC? ${link('in', 'Sign in')}</p>`,
-  in: () => `${steps(1)}${head('Sign in', 'Use your Gaming Center username and password.')}
+  in: () => `${steps(1)}${head('Sign in', 'Use your Rovex username and password.')}
     ${problem()}<form data-form="in">${field('gname', 'Username', 'maxlength="20" autocomplete="username" required autofocus')}${secret('gpass', 'Password', 'current-password', 'maxlength="200" required')}${submit('Sign in')}</form>
     <p class="gswap">${link('forgot', 'Forgot your password?')}</p><p class="gswap">New here? ${link('new', 'Create an account')}</p>`,
   forgot: () =>
@@ -48,14 +48,14 @@ const views = {
   steam: () => {
     const h = A.here;
     if (A.wait) return steps(2) + head('Link your Steam account', '') + waiting;
-    return `${steps(2)}${head('Link your Steam account', 'Steam’s own sign-in page opens in your browser. Gaming Center never sees your Steam password.')}${problem()}
+    return `${steps(2)}${head('Link your Steam account', 'Steam’s own sign-in page opens in your browser. Rovex never sees your Steam password.')}${problem()}
       ${h.steam ? `<p class="gkeep">${ic('user')}<span>Steam on this PC is signed in${h.steamName ? ` as <b>${esc(h.steamName)}</b>` : ''}. Use that account.</span></p>` : '<p class="gkeep"><span>No Steam account was found on this PC. If you have one, install Steam and sign in first.</span></p>'}
       <div class="gacts col"><button class="btn pri big" data-gate="steam">Sign in through Steam</button>${h.steam ? '' : `<button class="btn" data-gate="nosteam">I don’t have Steam</button>`}</div>
-      <p class="gsmall">Your profile can then be visited by anyone signed in to Gaming Center: your name, level, badges, best cards and showcases. You can turn that off in Settings.</p>${other()}`;
+      <p class="gsmall">Your profile can then be visited by anyone signed in to Rovex: your name, level, badges, best cards and showcases. You can turn that off in Settings.</p>${other()}`;
   },
   epic: () => {
     const h = A.here;
-    return `${steps(3)}${head('Link your Epic Games account', 'This links the account that is signed in to the Epic Games Launcher on this PC. Gaming Center never asks for your Epic password.')}${problem()}
+    return `${steps(3)}${head('Link your Epic Games account', 'This links the account that is signed in to the Epic Games Launcher on this PC. Rovex never asks for your Epic password.')}${problem()}
       ${h.epic ? `<p class="gkeep">${ic('lib')}<span>Found your Epic Games account, with <b>${plural(h.epicGames, 'game')}</b>.</span></p>` : '<p class="gkeep"><span>No Epic Games account was found on this PC. If you have one, open the Epic Games Launcher, sign in and look at your library once.</span></p>'}
       <div class="gacts col"><button class="btn pri big" data-gate="epic" ${busy ? 'disabled' : ''}>${h.epic ? 'Link this account' : 'Look again'}</button>${h.epic ? '' : `<button class="btn" data-gate="noepic">I don’t have Epic Games</button>`}</div>${other()}`;
   },
@@ -90,7 +90,7 @@ function draw() {
     at = v === was ? document.activeElement?.id : '';
   g.hidden = false;
   document.body.classList.add('gated');
-  g.innerHTML = `<div class="gdrag"></div><section class="gbox" aria-live="polite">${art.logo(58, 'gt')}${views[v]()}<div id="gupd">${hooks.update()}</div></section>`;
+  g.innerHTML = `<div class="gdrag"></div><section class="gbox" aria-live="polite"><div class="gbrand">${art.logo(58, 'gt')}${art.NAME}</div>${views[v]()}<div id="gupd">${hooks.update()}</div></section>`;
   for (const [id, value, type, checked] of typed) {
     const i = id && $('#' + id, g);
     if (!i) continue;
@@ -263,8 +263,8 @@ export const actions = {
   },
   acout() {
     dialog(
-      'Sign out of Gaming Center?',
-      'Your progress is saved online first. You need to sign in again to use Gaming Center on this PC.',
+      'Sign out of Rovex?',
+      'Your progress is saved online first. You need to sign in again to use Rovex on this PC.',
       '',
       'Sign out',
       async () => {

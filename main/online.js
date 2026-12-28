@@ -22,11 +22,11 @@ async function request(method, where, body, key) {
       signal: AbortSignal.timeout(raw ? 60000 : 15000),
     });
   } catch {
-    throw Object.assign(new Error('Gaming Center’s online service couldn’t be reached. Check your internet and try again.'), { status: 0 });
+    throw Object.assign(new Error('Rovex’s online service couldn’t be reached. Check your internet and try again.'), { status: 0 });
   }
   if (r.ok) return r;
   const o = await r.json().catch(() => ({}));
-  throw Object.assign(new Error(o.error || 'Gaming Center’s online service is busy. Try again in a few minutes.'), { status: r.status });
+  throw Object.assign(new Error(o.error || 'Rovex’s online service is busy. Try again in a few minutes.'), { status: r.status });
 }
 
 // Locked to this Windows account, so the file it ends up in is useless to anybody else. null when Windows can't do that.

@@ -1,4 +1,4 @@
-// Gaming Center on a phone. Shows the private copy that the PC app sends (see main/phone.js) and asks for friends live.
+// Rovex on a phone. Shows the private copy that the PC app sends (see main/phone.js) and asks for friends live.
 // Folded there is one page at a time; opened up, a list sits on the left of the fold and whatever was picked on the right.
 import * as art from './art.js';
 import {
@@ -80,7 +80,7 @@ let D = null, // what the PC sent
   G = {},
   A = null, // every achievement, loaded when first needed
   F = { list: [], at: 0, me: null, live: false, error: '' },
-  HERE = {}, // friends who have a Gaming Center profile
+  HERE = {}, // friends who have a Rovex profile
   offline = false,
   E = { fields: {}, photos: {}, next: {}, nextPhotos: {}, at: 0, saved: 0, error: '' }; // profile changes the PC doesn't have yet
 const VS = {}; // visited profiles
@@ -136,7 +136,8 @@ function take(x) {
 }
 function paint() {
   const st = document.documentElement.style;
-  for (const [k, v] of Object.entries(colors(profile()))) st.setProperty(k, v);
+  const p = profile();
+  for (const [k, v] of Object.entries(colors(p.everywhere ? p : DEF))) st.setProperty(k, v);
 }
 let busy = false;
 async function refresh(by_hand) {
@@ -156,7 +157,7 @@ async function refresh(by_hand) {
   } catch (e) {
     if (e instanceof Out) {
       await forget();
-      return welcome('This phone isn’t connected any more. Get a new code from Gaming Center on your PC.');
+      return welcome('This phone isn’t connected any more. Get a new code from Rovex on your PC.');
     }
     offline = !e.status;
     if (by_hand || !D) say(e.message);
@@ -349,7 +350,7 @@ const lists = {
           : ''
       }
       ${D.latest.length ? box('Latest achievements', `<div class="mlist">${D.latest.slice(0, 5).map(unlock).join('')}</div>`) : ''}
-      ${D.sum.totalPacks ? box('', `<p class="mpk">${ic('pack')}<span><b>${plural(D.sum.totalPacks, 'booster pack')} ready</b><small>Open them in Gaming Center on your PC</small></span></p>`) : ''}${synced()}`;
+      ${D.sum.totalPacks ? box('', `<p class="mpk">${ic('pack')}<span><b>${plural(D.sum.totalPacks, 'booster pack')} ready</b><small>Open them in Rovex on your PC</small></span></p>`) : ''}${synced()}`;
   },
   games() {
     const has = v => games().some(g => g.status === v);
@@ -541,7 +542,7 @@ const open = {}; // hidden achievements the player asked to see
 function achRows(g) {
   const from = g.xbox ? 'Xbox' : 'Steam';
   if (g.typed)
-    return `<p class="mut">${g.ach ? '' : `No ${prize(g).toLowerCase()} yet. `}You can change this in Gaming Center on your PC.</p>`;
+    return `<p class="mut">${g.ach ? '' : `No ${prize(g).toLowerCase()} yet. `}You can change this in Rovex on your PC.</p>`;
   if (g.store !== 'steam' && !g.xbox) return '<p class="mut">This service doesn’t share achievements with other apps.</p>';
   if (!g.ach) return `<p class="mut">This game has no achievements on ${from}, or your PC hasn’t checked it yet.</p>`;
   if (!A) {
@@ -599,7 +600,7 @@ const editNote = () =>
     : unsent()
       ? 'Sending'
       : E.at
-        ? 'Sent. Your PC saves it while Gaming Center is open there.'
+        ? 'Sent. Your PC saves it while Rovex is open there.'
         : E.saved
           ? 'Saved on your PC'
           : 'Changes show here right away and are saved on your PC.';
@@ -683,7 +684,7 @@ const pages = {
     if (!D.edit)
       return [
         'Edit profile',
-        '<h1 class="mh">Edit profile</h1><p class="mnone">Gaming Center on your PC is an older version. Update it there, then open it once with your phone connected.</p>',
+        '<h1 class="mh">Edit profile</h1><p class="mnone">Rovex on your PC is an older version. Update it there, then open it once with your phone connected.</p>',
       ];
     const p = profile(),
       y = by(D.sum.badges, 'service');
@@ -760,7 +761,7 @@ const pages = {
     const own = f?.game && games().find(g => g.name.toLowerCase() === f.game.toLowerCase());
     const both = own ? box('You have this game too', line(own, hrs(own.minutes))) : '',
       looking = !v || v.busy;
-    // Not on Gaming Center: the look everybody starts with, and only what Steam shows about them.
+    // Not on Rovex: the look everybody starts with, and only what Steam shows about them.
     if (f && (v?.none || (looking && !HERE[id])))
       return [
         name,
@@ -770,12 +771,12 @@ const pages = {
           picture: friendPicBig(f),
           state: F.live && f.state,
           playing: f.state === 'game' && (f.game || 'a game'),
-          links: `${both}${box('', `<p class="mut">${looking ? 'Looking for their Gaming Center profile' : `${esc(name)} isn’t sharing a Gaming Center profile yet, so this is the default one.`}</p>`)}`,
+          links: `${both}${box('', `<p class="mut">${looking ? 'Looking for their Rovex profile' : `${esc(name)} isn’t sharing a Rovex profile yet, so this is the default one.`}</p>`)}`,
         }) + steam,
       ];
     return [
       name,
-      `<div class="mper"><header class="plain">${f ? face(f) : ''}<h1>${esc(name)}</h1>${f && F.live ? `<small class="mst">${dot(f.state)}${f.state === 'game' ? `Playing ${esc(f.game || 'a game')}` : NOW[f.state]}</small>` : ''}</header>${both}${box('', `<p class="mut">${looking ? 'Looking for their Gaming Center profile' : v.error ? esc(v.error) : `${esc(name)} isn’t on Gaming Center yet, or isn’t sharing a profile.`}</p>`)}</div>${steam}`,
+      `<div class="mper"><header class="plain">${f ? face(f) : ''}<h1>${esc(name)}</h1>${f && F.live ? `<small class="mst">${dot(f.state)}${f.state === 'game' ? `Playing ${esc(f.game || 'a game')}` : NOW[f.state]}</small>` : ''}</header>${both}${box('', `<p class="mut">${looking ? 'Looking for their Rovex profile' : v.error ? esc(v.error) : `${esc(name)} isn’t on Rovex yet, or isn’t sharing a profile.`}</p>`)}</div>${steam}`,
     ];
   },
   stats() {
@@ -824,7 +825,7 @@ const pages = {
     `<h1 class="mh">This phone</h1>${box(
       'Appearance',
       first_app
-        ? '<p class="mut">Light mode needs the newer Gaming Center app. Install the new Gaming Center.ipa over this one.</p>'
+        ? '<p class="mut">Light mode needs the newer iPhone app. Install the new .ipa file over this one.</p>'
         : `<div class="modes" role="group" aria-label="Appearance">${[
             ['auto', 'Automatic'],
             ['light', 'Light'],
@@ -832,7 +833,7 @@ const pages = {
           ]
             .map(([v, t]) => `<button data-act="mode" data-v="${v}" aria-pressed="${mode() === v}"><i class="m-${v}"></i>${t}</button>`)
             .join('')}</div><p class="mut">Automatic follows this iPhone, sunset schedule included. Your PC has its own setting.</p>`,
-    )}${box('Opening animation', `<label class="tog"><span><b>Play when the app opens</b><small>Tap the screen to skip it</small></span><input type="checkbox" role="switch" data-introon ${introOn() ? 'checked' : ''}></label><p class="mut">Pick one to use it and see it play.</p><div class="ipicks">${introPicks()}</div>`)}${box('Connection', `<p class="mut">Connected to your PC’s Gaming Center ${esc(D.app)}. New playtime, achievements and cards arrive while the PC app is open. Friends come straight from Steam, so they work even when your PC is off.</p><p class="mut">Last change from your PC: ${when(at)}.</p>`)}
+    )}${box('Opening animation', `<label class="tog"><span><b>Play when the app opens</b><small>Tap the screen to skip it</small></span><input type="checkbox" role="switch" data-introon ${introOn() ? 'checked' : ''}></label><p class="mut">Pick one to use it and see it play.</p><div class="ipicks">${introPicks()}</div>`)}${box('Connection', `<p class="mut">Connected to your PC’s Rovex ${esc(D.app)}. New playtime, achievements and cards arrive while the PC app is open. Friends come straight from Steam, so they work even when your PC is off.</p><p class="mut">Last change from your PC: ${when(at)}.</p>`)}
     ${box('Privacy', '<p class="mut">Only your own connected phones can open this copy of your library. They can change your profile, and nothing else on your PC. A change waits online until your PC has saved it.</p>')}
     <button class="btn mout" data-act="leave">Disconnect this phone</button><p class="msync">Not affiliated with Valve, Epic Games, Apple or any other game service.</p>`,
   ],
@@ -1021,11 +1022,11 @@ function welcome(note = '') {
   $('#page').innerHTML = $('#tabs').innerHTML = '';
   drawn = {};
   const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
-  const form = `<form id="pair"><label for="code">Code from your PC</label><input id="code" maxlength="9" placeholder="XXXX XXXX" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" required><p class="merr" role="alert">${esc(note)}</p><button class="btn pri big">Connect</button></form><p class="mut">On your PC, open Gaming Center, then Settings, then iPhone app, and press Connect a phone.</p>`;
-  $('#list').innerHTML = `<div class="mwel">${art.logo(96, 'wl')}<h1>Gaming Center</h1>${
+  const form = `<form id="pair"><label for="code">Code from your PC</label><input id="code" maxlength="9" placeholder="XXXX XXXX" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" required><p class="merr" role="alert">${esc(note)}</p><button class="btn pri big">Connect</button></form><p class="mut">On your PC, open Rovex, then Settings, then iPhone app, and press Connect a phone.</p>`;
+  $('#list').innerHTML = `<div class="mwel">${art.logo(96, 'wl')}<h1>${art.NAME}</h1>${
     home || !iphone
       ? form
-      : `<p>Put it on your Home Screen first, so it opens like any other app.</p><ol><li>Tap the Share button in Safari.</li><li>Choose <b>Add to Home Screen</b>, then Add.</li><li>Open Gaming Center from your Home Screen and type the code from your PC.</li></ol><details><summary>Use it here in Safari instead</summary>${form}</details>`
+      : `<p>Put it on your Home Screen first, so it opens like any other app.</p><ol><li>Tap the Share button in Safari.</li><li>Choose <b>Add to Home Screen</b>, then Add.</li><li>Open Rovex from your Home Screen and type the code from your PC.</li></ol><details><summary>Use it here in Safari instead</summary>${form}</details>`
   }</div>`;
 }
 // Connected. The PC may still be sending the first copy, or be switched off for now.
@@ -1039,7 +1040,7 @@ async function begin(joined) {
       if (!$('.mwait')) {
         document.body.className = 'm out';
         $('#list').innerHTML =
-          `<div class="mwel mwait">${art.logo(96, 'wt')}<h1>Connected</h1><p role="status">Waiting for your PC to send your library. Keep Gaming Center open there.</p></div>`;
+          `<div class="mwel mwait">${art.logo(96, 'wt')}<h1>Connected</h1><p role="status">Waiting for your PC to send your library. Keep Rovex open there.</p></div>`;
       }
       await new Promise(r => setTimeout(r, 2500));
     }

@@ -1,5 +1,5 @@
 // The in-game overlay: a see-through window of this app that opens above the game when its keys are pressed. It never touches the
-// game: nothing is loaded into it and nothing is read from it. The keys only belong to Gaming Center while a game is running.
+// game: nothing is loaded into it and nothing is read from it. The keys only belong to Rovex while a game is running.
 const { BrowserWindow, WebContentsView, globalShortcut, screen, session, shell } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
@@ -111,7 +111,7 @@ const look = (page, more) => ({
   maximizable: false,
   fullscreenable: false,
   skipTaskbar: true,
-  title: 'Gaming Center overlay',
+  title: 'Rovex overlay',
   webPreferences: {
     preload: path.join(__dirname, 'preload.js'),
     contextIsolation: true,

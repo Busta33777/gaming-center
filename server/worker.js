@@ -1,8 +1,8 @@
-// The small online service behind Gaming Center accounts (account.js), "visit a friend" and the phone app. Here it keeps one shared
+// The small online service behind Rovex accounts (account.js), "visit a friend" and the phone app. Here it keeps one shared
 // profile per person and, only for people who connected a phone, one private copy of their library that nobody but their own phone
 // can open. No email addresses and no visitor logs. It runs on Cloudflare Workers with a D1 database (see schema.sql).
 //
-// Which Steam account somebody has comes from Steam's own sign-in page. After it, the browser is sent back to the Gaming Center that is running on
+// Which Steam account somebody has comes from Steam's own sign-in page. After it, the browser is sent back to the Rovex that is running on
 // that same PC, which swaps a one-time code for a key. Only a hash of each key is kept here.
 import friends from '../main/friends.js';
 import cards from '../main/card.js';
@@ -17,7 +17,7 @@ const KEEP = 180 * 86400000; // profiles nobody has updated for this long are de
 
 const page = (title, text, status = 200) =>
   new Response(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>body{background:#0a0e16;color:#eef2f9;font:16px/1.5 system-ui,sans-serif;display:grid;place-content:center;min-height:90vh;margin:0;padding:20px;text-align:center}p{color:#a3afc3}</style><h1>${title}</h1><p>${text}</p></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>body{background:#070512;color:#e9f3ff;font:16px/1.5 system-ui,sans-serif;display:grid;place-content:center;min-height:90vh;margin:0;padding:20px;text-align:center}p{color:#a3afc3}</style><h1>${title}</h1><p>${text}</p></html>`,
     {
       status,
       headers: {
@@ -41,7 +41,7 @@ function asked(q) {
 const backUrl = (origin, a) => `${origin}/back?port=${a.port}&state=${a.state}&want=${a.want}`;
 function login(url, env) {
   const a = asked(url.searchParams);
-  if (!a) return page('That link isn’t complete', 'Start again from Gaming Center.', 400);
+  if (!a) return page('That link isn’t complete', 'Start again from Rovex.', 400);
   const to = new URL(steamUrl(env));
   for (const [k, v] of Object.entries({
     ns: 'http://specs.openid.net/auth/2.0',
@@ -84,9 +84,9 @@ async function steamSays(url, env, a) {
 }
 async function back(url, env) {
   const a = asked(url.searchParams);
-  if (!a) return page('That link isn’t complete', 'Start again from Gaming Center.', 400);
+  if (!a) return page('That link isn’t complete', 'Start again from Rovex.', 400);
   const id = await steamSays(url, env, a);
-  if (!id) return page('Steam didn’t confirm the sign-in', 'Nothing was changed. Go back to Gaming Center and try again.', 403);
+  if (!id) return page('Steam didn’t confirm the sign-in', 'Nothing was changed. Go back to Rovex and try again.', 403);
   const code = secret();
   await env.DB.prepare('INSERT INTO codes (hash, id, want, at) VALUES (?, ?, ?, ?)')
     .bind(await sha(code), id, a.want, Date.now())
@@ -232,7 +232,7 @@ async function pair(req, env) {
       'DELETE FROM phonekeys WHERE id = (SELECT id FROM phonekeys WHERE hash = ?1) AND hash NOT IN (SELECT hash FROM phonekeys WHERE id = (SELECT id FROM phonekeys WHERE hash = ?1) ORDER BY at DESC LIMIT ?2)',
     ).bind(mine, PHONES_EACH),
   ]);
-  if (!made.meta.changes) return no(403, 'That code didn’t work. Get a new one from Gaming Center on your PC.');
+  if (!made.meta.changes) return no(403, 'That code didn’t work. Get a new one from Rovex on your PC.');
   const r = json({ ok: true });
   r.headers.append('set-cookie', setKey(key));
   return r;
@@ -261,7 +261,7 @@ async function putEdit(req, env, me) {
     // Picking a drawn one again takes back a picture that was still waiting.
     for (const k in photos) if (k in plain(b.fields) && !(k in plain(b.photos))) delete photos[k];
     const data = JSON.stringify({ fields, photos });
-    if (size(data) > EDIT) return no(413, 'Too much is waiting for your PC. Open Gaming Center there, then try again.');
+    if (size(data) > EDIT) return no(413, 'Too much is waiting for your PC. Open Rovex there, then try again.');
     const at = Math.max(Date.now(), (old?.at || 0) + 1);
     const r = await env.DB.prepare(
       "INSERT INTO phonedata (id, part, data, at) VALUES (?1, 'edit', ?2, ?3) ON CONFLICT (id, part) DO UPDATE SET data = ?2, at = ?3 WHERE phonedata.at = ?4",
@@ -341,7 +341,7 @@ async function route(req, env) {
   const url = new URL(req.url),
     at = `${req.method} ${url.pathname}`;
   if (at === 'GET /')
-    return page('Gaming Center', 'This is where Gaming Center keeps the profiles people share. The phone app is at /app/.');
+    return page('Rovex', 'This is where Rovex keeps the profiles people share. The phone app is at /app/.');
   if (at === 'GET /login') return login(url, env);
   if (at === 'GET /back') return back(url, env);
   if (at === 'POST /token') return token(req, env);

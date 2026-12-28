@@ -1,4 +1,4 @@
-// Gaming Center accounts: a username and password, the Steam and Epic accounts linked to it, and one private copy of the person's
+// Rovex accounts: a username and password, the Steam and Epic accounts linked to it, and one private copy of the person's
 // progress, so it is the same on each of their PCs.
 //
 // The password itself never arrives here. The app turns it into something else first, in a way that is slow on purpose (scrypt, see
@@ -116,7 +116,7 @@ async function whose(req, env) {
   const steam = await proven(env, (await body(req, 2000))?.steam);
   if (!steam) return no(403, 'Sign in through Steam again.');
   const a = await env.DB.prepare('SELECT name FROM accounts WHERE steam = ?').bind(steam).first();
-  return a ? json({ name: a.name }) : no(404, 'No Gaming Center account is linked to that Steam account.');
+  return a ? json({ name: a.name }) : no(404, 'No Rovex account is linked to that Steam account.');
 }
 // A new password, with the recovery code or by signing in through the linked Steam account. Every PC is signed out.
 async function reset(req, env) {
@@ -130,7 +130,7 @@ async function reset(req, env) {
   if (!ok)
     return no(
       403,
-      b.steam ? 'That Steam account isn’t linked to this Gaming Center account.' : 'That username and recovery code don’t match.',
+      b.steam ? 'That Steam account isn’t linked to this Rovex account.' : 'That username and recovery code don’t match.',
     );
   await change(env, a.id, b.pass, b.recover);
   await right(req, env, uname);
@@ -166,7 +166,7 @@ async function link(req, env, me) {
     if (!steam) return no(403, 'Steam didn’t confirm that. Try again.');
     const other = () => env.DB.prepare('SELECT name FROM accounts WHERE steam = ? AND id != ?').bind(steam, me.id).first();
     const taken = o =>
-      no(409, `That Steam account is already linked to the Gaming Center account “${o.name}”. Sign in to that one instead.`);
+      no(409, `That Steam account is already linked to the Rovex account “${o.name}”. Sign in to that one instead.`);
     const had = await other();
     if (had) return taken(had);
     try {

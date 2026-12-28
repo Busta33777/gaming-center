@@ -92,7 +92,7 @@ const SINGLES = [
 ];
 const INFO = {
   service: { name: 'Years of Service', group: 'special' },
-  creator: { name: 'Creator of Gaming Center', group: 'special' },
+  creator: { name: 'Creator of Rovex', group: 'special' },
 };
 for (const [id, group, name, unit, levels] of LEVELED)
   INFO[id] = { name, group, unit, levels, games: GAMES.includes(group), own: OWN.includes(id) };

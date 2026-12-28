@@ -172,7 +172,7 @@ async function stop(g) {
   if (left.length) left = await find(await list(), g);
   if (left.length)
     throw new Error(
-      'Windows wouldn’t let Gaming Center close this game, usually because it runs as administrator. Close it from Task Manager instead.',
+      'Windows wouldn’t let Rovex close this game, usually because it runs as administrator. Close it from Task Manager instead.',
     );
   return closed;
 }

@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.17.0",
+    "date": "2026-12-28",
+    "changes": [
+      "Gaming Center is now called Rovex, with a new logo. Your account, level, cards and profile stay as they are",
+      "New colors across the whole app: deep indigo with violet and cyan",
+      "Your own colors are for your profile page now. To use them everywhere, turn on Use my look across the whole app in the profile editor, under Background",
+      "The Machine opening animation is now Ribbon, where the new logo draws itself"
+    ]
+  },
+  {
     "version": "1.16.2",
     "date": "2026-12-28",
     "changes": [

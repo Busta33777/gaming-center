@@ -114,7 +114,8 @@ function take(d) {
 function theme() {
   const p = P(),
     r = document.documentElement.style;
-  for (const [k, v] of Object.entries({ ...colors(p), '--tile': set('tile') + 'px' })) r.setProperty(k, v);
+  // The app has its own colors. Somebody's own look is for their profile page, or for everything if they choose that.
+  for (const [k, v] of Object.entries({ ...colors(p.everywhere ? p : DEF), '--tile': set('tile') + 'px' })) r.setProperty(k, v);
   document.body.classList.toggle('still', !set('motion'));
   document.body.classList.toggle('everywhere', !!p.everywhere);
   $('#backdrop').innerHTML = p.everywhere ? scene(p) : '<div class="ambient"></div>';
@@ -163,7 +164,7 @@ const serviceBadge = (s = 84) => {
 };
 const creator = p =>
   D.owner
-    ? `<span class="creator cs-${esc(p.creatorStyle)}" title="This person made Gaming Center">${art.logo(15, 'ct')}<b>${esc(p.creatorText || 'CREATOR')}</b></span>`
+    ? `<span class="creator cs-${esc(p.creatorStyle)}" title="This person made Rovex">${art.logo(15, 'ct')}<b>${esc(p.creatorText || 'CREATOR')}</b></span>`
     : '';
 function avatar(p, s = 48, o = {}) {
   const inner = p.face ? pic([p.face]) : p.avatarFile ? `<img src="gc://user/${esc(p.avatarFile)}" alt="">` : art.avatarSvg(p.avatar);
@@ -277,7 +278,7 @@ function shell() {
           `<div class="qi ${isRun(g.key) ? 'run' : ''}" data-menu="${esc(g.key)}"><button data-act="game" data-k="${esc(g.key)}">${quickPic(g)}<span>${esc(g.name)}</span></button><button class="qgo ${doing(g)[0]}" data-act="${doing(g)[0]}" data-k="${esc(g.key)}" title="${doing(g)[2]}" aria-label="${doing(g)[2]} ${esc(g.name)}">${ic(doing(g)[1])}</button></div>`,
       )
       .join('')}</div>
-    <button class="brand" data-act="nav" data-p="home">${art.logo(20, 'sl')}<span>Gaming Center</span></button>`;
+    <button class="brand" data-act="nav" data-p="home">${art.logo(20, 'sl')}${art.NAME}</button>`;
   $('#side .quick').scrollTop = y;
   $('#titlebar').innerHTML = `<button class="tbtn" data-act="back" aria-label="Back" ${hist.length ? '' : 'disabled'}>${ic('back')}</button>
     <button class="find" data-act="palette">${ic('search')}<span>Search ${n0(games().length)} games</span><kbd>Ctrl K</kbd></button>
@@ -346,18 +347,18 @@ const face = f =>
   `<span class="fp-av s-${f.state}" style="--h:${hue(f.name)}"><span>${esc([...f.name][0] || '?').toUpperCase()}${friendPic(f)}</span>${dot(f.state)}</span>`;
 const reach = f =>
   `<span class="fp-do"><button class="btn ico sm" data-act="chat" data-id="${esc(f.id)}" title="Message" aria-label="Message ${esc(f.name)}">${ic('chat')}</button><button class="btn ico sm" data-act="sfriend" data-id="${esc(f.id)}" data-w="profile" title="Steam profile" aria-label="Open ${esc(f.name)}’s Steam profile">${ic('user')}</button></span>`;
-// Clicking somebody's name visits their Gaming Center profile. HERE: the friends who have one.
+// Clicking somebody's name visits their Rovex profile. HERE: the friends who have one.
 let HERE = {},
   SH = { state: 'off', error: '', at: 0 };
 const VS = {};
 const who = (f, note) =>
-  `<button class="fp-n" data-act="visit" data-id="${esc(f.id)}" title="${HERE[f.id] ? 'Visit on Gaming Center' : 'View profile'}"><b>${esc(f.name)}</b>${note ? `<small>${note}</small>` : ''}${HERE[f.id] ? `<em class="fgc">${art.logo(13, 'fg' + f.id)}Level ${n0(HERE[f.id].level)}</em>` : ''}</button>`;
+  `<button class="fp-n" data-act="visit" data-id="${esc(f.id)}" title="${HERE[f.id] ? 'Visit on Rovex' : 'View profile'}"><b>${esc(f.name)}</b>${note ? `<small>${note}</small>` : ''}${HERE[f.id] ? `<em class="fgc">${art.logo(13, 'fg' + f.id)}Level ${n0(HERE[f.id].level)}</em>` : ''}</button>`;
 const LINKED = 'Visiting friends works while the Steam account you linked is signed in to Steam on this PC.';
 function shareHtml() {
   const err = SH.error ? `<p class="fr-note">${esc(SH.error)}</p>` : '';
   if (SH.state === 'none') return `<p class="mut fsh">${LINKED}</p>`;
   if (SH.state === 'on')
-    return `<p class="mut fsh">People on Gaming Center can visit your profile. <button class="lnk" data-act="visit" data-id="${esc(D.lib.steam.account)}">See what they see</button> <button class="lnk" data-act="shoff">Stop sharing</button></p>`;
+    return `<p class="mut fsh">People on Rovex can visit your profile. <button class="lnk" data-act="visit" data-id="${esc(D.lib.steam.account)}">See what they see</button> <button class="lnk" data-act="shoff">Stop sharing</button></p>`;
   if (SH.state === 'paused')
     return '<p class="mut fsh">Your profile isn’t shared, so nobody can visit it. <button class="lnk" data-act="shon">Share it</button></p>';
   return err;
@@ -413,7 +414,7 @@ const chatTop = () =>
   }`;
 const chatNote = () =>
   SCH.state === 'signin'
-    ? '<p class="fr-note calm">Sign in once on Steam’s own page below. Gaming Center never sees your password. The quickest way is to scan the QR code with the Steam app on your phone.</p>'
+    ? '<p class="fr-note calm">Sign in once on Steam’s own page below. Rovex never sees your password. The quickest way is to scan the QR code with the Steam app on your phone.</p>'
     : '';
 const chatWait = () =>
   SCH.state === 'error'
@@ -491,13 +492,13 @@ const lookOf = p =>
       .map(([k, x]) => `${k}:${x}`)
       .join(';'),
   );
-// A Steam friend who isn't on Gaming Center: the look everybody starts with, and only what Steam shows about them.
+// A Steam friend who isn't on Rovex: the look everybody starts with, and only what Steam shows about them.
 function guestHtml(f) {
   const p = { ...DEF, name: f.name },
     t = by(art.titles, p.title);
   return `<div class="prof visit guest ${lookClass(p)}" style="${lookOf(p)}"><div class="pmain"><div class="pbg">${scene(p)}</div><div class="pin">
       <header class="phead glass">${avatarOf(p, friendPicBig(f), 148)}<div class="pi"><div class="pl">${styledName(p, 'h1')}</div>${nowTag(f)}<span class="ttl">${esc(t.name)}</span></div></header>
-      <div class="vbar glass"><span>${esc(f.name)} isn’t sharing a Gaming Center profile yet, so this is the default one.</span><span class="acts">${reachBtns(f.id)}<button class="btn sm" data-act="invite">Copy the download link</button></span></div></div></div></div>`;
+      <div class="vbar glass"><span>${esc(f.name)} isn’t sharing a Rovex profile yet, so this is the default one.</span><span class="acts">${reachBtns(f.id)}<button class="btn sm" data-act="invite">Copy the download link</button></span></div></div></div></div>`;
 }
 function visitHtml(id, v) {
   const f = SF.list.find(x => x.id === id),
@@ -529,7 +530,7 @@ function topHtml() {
     ['game', 'Playing', n('game')],
     ['online', 'Online', n('online')],
     ['offline', 'Offline', n('offline')],
-    ...(gc ? [['gc', 'On Gaming Center', gc]] : []),
+    ...(gc ? [['gc', 'On Rovex', gc]] : []),
   ]
     .map(
       ([v, t, c]) =>
@@ -867,7 +868,7 @@ const pages = {
     const steam = `<div class="acts mid"><button class="btn" data-act="nav" data-p="friends">Back to friends</button>${f ? `<button class="btn" data-act="sfriend" data-id="${esc(f.id)}" data-w="profile">Open Steam profile</button>` : ''}</div>`;
     if (SH.state === 'none') return empty(n, LINKED, steam);
     if (SH.state === 'off')
-      return empty('Visiting isn’t ready yet', 'This copy of Gaming Center isn’t connected to the profile service.', steam);
+      return empty('Visiting isn’t ready yet', 'This copy of Rovex isn’t connected to the profile service.', steam);
     if (v?.error)
       return empty(
         'Couldn’t load this profile',
@@ -880,12 +881,12 @@ const pages = {
       ? empty('Your profile isn’t online yet', 'It’s sent within a minute of turning sharing on.', steam)
       : empty(
           `${n} isn’t here yet`,
-          'They need a Gaming Center account with Steam linked, and sharing turned on.',
+          'They need a Rovex account with Steam linked, and sharing turned on.',
           `<div class="acts mid"><button class="btn pri" data-act="invite">Copy the download link</button></div>${steam}`,
         );
   },
   achievements() {
-    return `<div class="fhead"><h1>Achievements</h1><div class="acts"><label class="inp">${ic('search')}<input id="acq" value="${esc(acq)}" placeholder="Find a game" aria-label="Find a game"></label></div></div><div id="act">${allTopHtml()}</div><div id="acl">${allListHtml()}</div><p class="mut epn">${withXbox() ? 'Steam and Xbox share' : 'Steam shares'} achievements with Gaming Center${L.some(g => g.store === 'epic') ? ', but Epic doesn’t' : ''}. For other console games you type in the numbers.${S.xbox?.id || !XB.ready ? '' : ' <button class="lnk" data-act="consoles">Link your Xbox account</button>'}</p>`;
+    return `<div class="fhead"><h1>Achievements</h1><div class="acts"><label class="inp">${ic('search')}<input id="acq" value="${esc(acq)}" placeholder="Find a game" aria-label="Find a game"></label></div></div><div id="act">${allTopHtml()}</div><div id="acl">${allListHtml()}</div><p class="mut epn">${withXbox() ? 'Steam and Xbox share' : 'Steam shares'} achievements with Rovex${L.some(g => g.store === 'epic') ? ', but Epic doesn’t' : ''}. For other console games you type in the numbers.${S.xbox?.id || !XB.ready ? '' : ' <button class="lnk" data-act="consoles">Link your Xbox account</button>'}</p>`;
   },
   ach() {
     const g = G[route.k];
@@ -1064,7 +1065,7 @@ const pages = {
   profile() {
     const p = P();
     const t = by(art.titles, p.title);
-    return `<div class="prof ${lookClass(p)} ${editing ? 'ed' : ''}"><div class="pmain">${p.everywhere ? '' : `<div class="pbg">${scene(p)}</div>`}<div class="pin">
+    return `<div class="prof ${lookClass(p)} ${editing ? 'ed' : ''}"><div class="pmain" style="${lookOf(p)}">${p.everywhere ? '' : `<div class="pbg">${scene(p)}</div>`}<div class="pin">
       <header class="phead glass">${avatar(p, faceSize(p, 148))}<div class="pi"><div class="pl">${styledName(p, 'h1')}${creator(p)}</div>${meTag()}${t && t.id !== 'none' ? `<span class="ttl">${esc(t.name)}</span>` : ''}${p.tagline ? `<p class="tag">${esc(p.tagline)}</p>` : ''}${p.mood || p.location ? `<p class="mut">${[p.mood, p.location].filter(Boolean).map(esc).join(' · ')}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}</div>
         <div class="plv">${levelMark(sum.level, 84)}<div><b>Level ${n0(sum.level)}</b><small>${sum.max ? 'Max level' : `${n0(sum.into)} of ${n0(sum.need)} XP`}</small>${bar(sum.into, sum.need)}</div>${years() ? `<div class="psv">${serviceBadge(92)}</div>` : ''}${editing ? '' : `<button class="btn" data-act="edit">${ic('brush')}Customize</button>`}</div></header>
       <div class="shows">${p.showcases
@@ -1145,7 +1146,7 @@ const pages = {
         <div class="lk"><span class="st epic">Epic</span><span>${ep.linked ? `${n0(c('epic'))} games` : ep.found ? 'Open the Epic Games Launcher once and sign in, then rescan' : 'The Epic Games Launcher was not found on this PC'}</span></div>
         ${st.unnamed ? `<p class="mut">${plural(st.unnamed, 'played Steam title')} no longer ${st.unnamed === 1 ? 'has' : 'have'} a public name (usually test builds or delisted games) and ${st.unnamed === 1 ? 'is' : 'are'} left out.</p>` : ''}
         ${services()}
-        <p class="mut">Your games are read from files the launchers keep on this PC. Gaming Center never asks for their passwords. Only Steam${withXbox() ? ', Epic and a linked Xbox account' : ' and Epic'} share playtime, so for the others it counts while you play.</p>
+        <p class="mut">Your games are read from files the launchers keep on this PC. Rovex never asks for their passwords. Only Steam${withXbox() ? ', Epic and a linked Xbox account' : ' and Epic'} share playtime, so for the others it counts while you play.</p>
         <div class="acts"><button class="btn" data-act="addgame">Add a game yourself</button></div></section>
       <section class="panel" id="cons" tabindex="-1">${consolesSet()}</section>
       <section class="panel"><h2>Appearance</h2><div class="modes" role="group" aria-label="Appearance">${[
@@ -1160,12 +1161,12 @@ const pages = {
       <section class="panel"><h2>Behavior</h2>${tg('motion', 'Animations', 'Moving backgrounds and card effects')}${tg('sound', 'Sounds', 'Opening, pack and level-up sounds')}${tg('tray', 'Keep running in the tray', 'Closing the window hides it instead')}${tg('startup', 'Start with Windows', 'Opens when you sign in')}${tg('freeGames', 'Show free Epic games', 'Checks Epic’s public giveaway list')}</section>
       <section class="panel" id="ovset"><h2>In-game overlay</h2>${tg('overlay', 'Use it while you play', 'Friends, chat, achievements, notes and the web on top of your game')}${tg('overlayHint', 'Show the keys when a game starts', 'A small note in the corner for a few seconds')}
         ${keyPick('overlayKeys', 'Keys')}${keyPick('overlaySteam', 'Keys in Steam games')}
-        <p class="mut">Steam’s own overlay uses Shift+Tab in Steam games. To use it for Gaming Center there too, turn Steam’s overlay off in Steam under Settings, In Game. If a game doesn’t show the overlay, set it to borderless or windowed.</p></section></div><div>
-      ${SH.state === 'off' ? '' : `<section class="panel"><h2>Sharing</h2><div id="shset">${shareSet()}</div>${tg('share', 'Let people visit my profile', 'Anyone signed in to Gaming Center can see it. Turning this off deletes the online copy')}${tg('shareGames', 'Include my games', 'Playtime, achievements and cards from your games. Always left out if your Steam game details are private')}<p class="mut">Never shared: notes, ratings, hidden games, your location and pictures from your PC.</p></section>`}
+        <p class="mut">Steam’s own overlay uses Shift+Tab in Steam games. To use it for Rovex there too, turn Steam’s overlay off in Steam under Settings, In Game. If a game doesn’t show the overlay, set it to borderless or windowed.</p></section></div><div>
+      ${SH.state === 'off' ? '' : `<section class="panel"><h2>Sharing</h2><div id="shset">${shareSet()}</div>${tg('share', 'Let people visit my profile', 'Anyone signed in to Rovex can see it. Turning this off deletes the online copy')}${tg('shareGames', 'Include my games', 'Playtime, achievements and cards from your games. Always left out if your Steam game details are private')}<p class="mut">Never shared: notes, ratings, hidden games, your location and pictures from your PC.</p></section>`}
       ${SH.state === 'off' ? '' : `<section class="panel"><h2>iPhone app</h2><div id="phset">${phoneSet()}</div></section>`}
       <section class="panel"><h2>Backup</h2><p class="mut">Saves your profile, cards, badges, notes and collections to one file.</p><div class="acts"><button class="btn" data-act="backup">Save a backup</button><button class="btn" data-act="restore">Restore</button></div></section>
       <section class="panel"><h2>Hidden games</h2>${hid.length ? hid.map(g => `<div class="lk"><span class="gr">${esc(g.name)}</span><button class="lnk" data-act="hide" data-k="${esc(g.key)}">Show again</button></div>`).join('') : '<p class="mut">Nothing hidden. Right-click any game to hide it.</p>'}</section>
-      <section class="panel about">${art.logo(56, 'ab')}<div><b>Gaming Center ${esc(D.version)}</b><p class="mut">A personal launcher. Not affiliated with Valve, Epic Games, Microsoft, Sony or any other game service.</p><p class="mut" id="updt" role="status">${updText()}</p><div id="updb" class="acts">${updAct()}</div></div></section></div></div>
+      <section class="panel about">${art.logo(56, 'ab')}<div><b>Rovex ${esc(D.version)}</b><p class="mut">All your games. One fluid vertex.</p><p class="mut">A personal launcher, called Gaming Center before version 1.17.0. Not affiliated with Valve, Epic Games, Microsoft, Sony or any other game service.</p><p class="mut" id="updt" role="status">${updText()}</p><div id="updb" class="acts">${updAct()}</div></div></section></div></div>
       <section class="panel wide"><h2>Opening animation</h2>${tg('intro', 'Play when the app starts', 'Click or press a key to skip it')}<p class="mut">Pick one to use it and see it play.</p><div class="ipicks" id="ipicks">${introPicks()}</div></section>
       <section class="panel clog" id="clog" tabindex="-1"><h2>Change log</h2>${changeLog()}</section>`;
   },
@@ -1206,7 +1207,7 @@ function consolesSet() {
     ${adding('psn', 'trophies')}<div class="acts">${add('psn', 'Add a PlayStation game')}</div>
     <p class="mut">${
       withXbox()
-        ? 'You sign in to Xbox on Microsoft’s own page, so Gaming Center never sees your password. Sony has no official way for other apps to read your games, so PlayStation is typed in by hand.'
+        ? 'You sign in to Xbox on Microsoft’s own page, so Rovex never sees your password. Sony has no official way for other apps to read your games, so PlayStation is typed in by hand.'
         : 'These games are typed in by hand, so update their numbers whenever you like. They count toward your stats and badges.'
     }</p>`;
 }
@@ -1239,7 +1240,7 @@ function typedForm(k, store) {
     iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const f = (name, t, more, val) => `<label class="fld"><span>${t}</span><input name="${name}" value="${val}" ${more}></label>`;
   modal(
-    `<h2>${g ? 'Update this game' : title}</h2><form id="typed" novalidate>${f('name', 'Name', 'maxlength="80" autocomplete="off" autofocus', v(g?.name))}<div class="duo">${f('hours', 'Hours played', 'inputmode="decimal" autocomplete="off" placeholder="0"', g?.minutes ? Math.round(g.minutes / 6) / 10 : '')}${f('last', 'Last played', `type="date" max="${iso(new Date())}"`, day ? iso(day) : '')}${f('got', got, 'inputmode="numeric" autocomplete="off" placeholder="0"', v(g?.ach?.got))}${f('total', all, 'inputmode="numeric" autocomplete="off" placeholder="0"', v(g?.ach?.total))}</div><p class="ferr" role="alert" hidden></p><p class="mut">${g ? '' : 'Type its full name and Gaming Center looks for its official cover, banner and icon. '}${where} Only the name is needed.</p><div class="acts mid"><button class="btn pri">${g ? 'Save' : 'Add game'}</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`,
+    `<h2>${g ? 'Update this game' : title}</h2><form id="typed" novalidate>${f('name', 'Name', 'maxlength="80" autocomplete="off" autofocus', v(g?.name))}<div class="duo">${f('hours', 'Hours played', 'inputmode="decimal" autocomplete="off" placeholder="0"', g?.minutes ? Math.round(g.minutes / 6) / 10 : '')}${f('last', 'Last played', `type="date" max="${iso(new Date())}"`, day ? iso(day) : '')}${f('got', got, 'inputmode="numeric" autocomplete="off" placeholder="0"', v(g?.ach?.got))}${f('total', all, 'inputmode="numeric" autocomplete="off" placeholder="0"', v(g?.ach?.total))}</div><p class="ferr" role="alert" hidden></p><p class="mut">${g ? '' : 'Type its full name and Rovex looks for its official cover, banner and icon. '}${where} Only the name is needed.</p><div class="acts mid"><button class="btn pri">${g ? 'Save' : 'Add game'}</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`,
     'small',
   );
   $('#typed').onsubmit = async e => {
@@ -1320,9 +1321,9 @@ function phoneSet() {
   if (SH.state === 'none') return '<p class="mut">This works while the Steam account you linked is signed in to Steam on this PC.</p>';
   const err = PH.error ? `<p class="fr-note">${esc(PH.error)}</p>` : '';
   if (PH.code)
-    return `${err}<div class="phn"><img src="img/phone-qr.png" alt="Code to scan with your iPhone’s camera" width="148" height="148"><ol><li>Scan this with your iPhone’s camera, or open <b class="sel-t">${esc(PH.address.replace('https://', ''))}</b> in Safari.</li><li>In Safari, tap Share, then <b>Add to Home Screen</b>.</li><li>Open Gaming Center from your Home Screen and type this code:</li></ol></div><p class="phc" aria-label="Code ${esc(PH.code.split('').join(' '))}">${esc(PH.code.slice(0, 4))}<i></i>${esc(PH.code.slice(4))}</p><p class="mut">The code works once, until ${new Date(PH.until).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Only type it into your own phone.</p>`;
+    return `${err}<div class="phn"><img src="img/phone-qr.png" alt="Code to scan with your iPhone’s camera" width="148" height="148"><ol><li>Scan this with your iPhone’s camera, or open <b class="sel-t">${esc(PH.address.replace('https://', ''))}</b> in Safari.</li><li>In Safari, tap Share, then <b>Add to Home Screen</b>.</li><li>Open Rovex from your Home Screen and type this code:</li></ol></div><p class="phc" aria-label="Code ${esc(PH.code.split('').join(' '))}">${esc(PH.code.slice(0, 4))}<i></i>${esc(PH.code.slice(4))}</p><p class="mut">The code works once, until ${new Date(PH.until).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Only type it into your own phone.</p>`;
   if (PH.on && PH.phones.length)
-    return `${err}<p class="mut">${plural(PH.phones.length, 'phone')} connected.${PH.at ? ` Last change sent ${ago(PH.at / 1000).toLowerCase()} at ${new Date(PH.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.` : ''} New playtime is sent while Gaming Center is open on this PC.</p><div class="acts"><button class="btn" data-act="phconnect">Connect another phone</button><button class="btn" data-act="phoff">Disconnect</button></div>`;
+    return `${err}<p class="mut">${plural(PH.phones.length, 'phone')} connected.${PH.at ? ` Last change sent ${ago(PH.at / 1000).toLowerCase()} at ${new Date(PH.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.` : ''} New playtime is sent while Rovex is open on this PC.</p><div class="acts"><button class="btn" data-act="phconnect">Connect another phone</button><button class="btn" data-act="phoff">Disconnect</button></div>`;
   return `${err}<p class="mut">See your games, playtime, achievements and friends on your iPhone. This puts a private copy of your library, notes and friends list online that only your own phone can open. Disconnecting deletes it.</p><div class="acts"><button class="btn pri" data-act="phconnect">Connect a phone</button></div>`;
 }
 function gotPhone(s) {
@@ -1558,7 +1559,7 @@ function editor(p) {
     tag: creator,
     service: y
       ? `<div class="lockd">${serviceBadge(58)}<span><b>${plural(y.years, 'year')}</b><small>${ic('lock')}Counts up with your Steam account. This can’t be edited.</small></span></div>`
-      : `<p class="mut">${{ ok: 'Your badge appears once your Steam account is a year old.', hidden: 'Steam isn’t sharing your join date. In Steam, set My Profile to Public under Edit Profile, Privacy Settings, then restart Gaming Center.', none: 'Sign in to Steam on this PC to get this badge.' }[D.service] || 'Getting your join date from Steam.'}</p>`,
+      : `<p class="mut">${{ ok: 'Your badge appears once your Steam account is a year old.', hidden: 'Steam isn’t sharing your join date. In Steam, set My Profile to Public under Edit Profile, Privacy Settings, then restart Rovex.', none: 'Sign in to Steam on this PC to get this badge.' }[D.service] || 'Getting your join date from Steam.'}</p>`,
   });
   return `<aside class="editor"><div class="etabs" role="tablist">${TABS.map(([v, t]) => `<button role="tab" data-act="etab" data-v="${v}" aria-selected="${editing === v}">${t}</button>`).join('')}</div><div class="ebody">${body}</div><div class="edone"><button class="btn pri" data-act="edit">Done</button></div></aside>`;
 }
@@ -1582,7 +1583,7 @@ function setProfile(o, now, redraw = true) {
           const f = $('.editor [data-p=name]');
           if (f) f.value = P().name;
           redrawProfile();
-          toast('Only the person who made Gaming Center can use “Creator” in their name.');
+          toast('Only the person who made Rovex can use “Creator” in their name.');
         })
         .catch(fail);
     },
@@ -1826,7 +1827,7 @@ function menu(k, x, y) {
   const it = (a, i, t, d = '') => `<button data-act="${a}" data-k="${esc(k)}" ${d}>${ic(i)}${t}</button>`;
   const e = document.createElement('div');
   e.className = 'menu';
-  e.innerHTML = `<b>${esc(g.name)}</b>${isRun(k) ? it('stop', 'stop', 'Force stop') : g.typed ? it('typeedit', 'brush', `Update hours and ${prize(g).toLowerCase()}`) : g.away ? '' : g.installed ? it('play', 'play', 'Play') : it('install', 'disk', g.store === 'own' ? 'Find on this PC' : 'Install')}${it('fav', 'heart', m.fav ? 'Remove from favorites' : 'Add to favorites')}${g.store === 'own' ? it('ownname', 'brush', 'Rename') : it('go', 'shop', 'Store page', 'data-w="store"')}${g.dir ? it('go', 'folder', 'Open install folder', 'data-w="folder"') : ''}${g.installed && ['steam', 'epic'].includes(g.store) ? it('go', 'check', 'Verify game files', 'data-w="verify"') : ''}${g.typed ? it('typerem', 'trash', 'Remove from Gaming Center') : g.store === 'own' ? it('ownrem', 'trash', 'Remove from Gaming Center') : g.installed ? it('go', 'trash', `Uninstall in ${['steam', 'epic'].includes(g.store) ? storeOf(g)[0] : 'Windows'}`, 'data-w="uninstall"') : ''}${it('hide', 'eye', m.hidden ? 'Show in library' : 'Hide from library')}`;
+  e.innerHTML = `<b>${esc(g.name)}</b>${isRun(k) ? it('stop', 'stop', 'Force stop') : g.typed ? it('typeedit', 'brush', `Update hours and ${prize(g).toLowerCase()}`) : g.away ? '' : g.installed ? it('play', 'play', 'Play') : it('install', 'disk', g.store === 'own' ? 'Find on this PC' : 'Install')}${it('fav', 'heart', m.fav ? 'Remove from favorites' : 'Add to favorites')}${g.store === 'own' ? it('ownname', 'brush', 'Rename') : it('go', 'shop', 'Store page', 'data-w="store"')}${g.dir ? it('go', 'folder', 'Open install folder', 'data-w="folder"') : ''}${g.installed && ['steam', 'epic'].includes(g.store) ? it('go', 'check', 'Verify game files', 'data-w="verify"') : ''}${g.typed ? it('typerem', 'trash', 'Remove from Rovex') : g.store === 'own' ? it('ownrem', 'trash', 'Remove from Rovex') : g.installed ? it('go', 'trash', `Uninstall in ${['steam', 'epic'].includes(g.store) ? storeOf(g)[0] : 'Windows'}`, 'data-w="uninstall"') : ''}${it('hide', 'eye', m.hidden ? 'Show in library' : 'Hide from library')}`;
   document.body.append(e);
   const r = e.getBoundingClientRect();
   e.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
@@ -2052,7 +2053,7 @@ const actions = {
     if (!guess) return;
     const n = await ask(
       'Add a game',
-      `<label class="fld"><span>Name</span><input maxlength="80" value="${esc(guess)}" autofocus></label><p class="mut">Type its full name and Gaming Center looks for its official cover, banner and icon.</p>`,
+      `<label class="fld"><span>Name</span><input maxlength="80" value="${esc(guess)}" autofocus></label><p class="mut">Type its full name and Rovex looks for its official cover, banner and icon.</p>`,
       'Add game',
     );
     const k = await gc.call('ownAdd', n);
@@ -2230,7 +2231,7 @@ const actions = {
     if (
       !(await ask(
         'Sign out of Steam Chat?',
-        '<p class="mut">This only signs out the chat in Gaming Center. The Steam app stays signed in.</p>',
+        '<p class="mut">This only signs out the chat in Rovex. The Steam app stays signed in.</p>',
         'Sign out',
       ))
     )
@@ -2277,7 +2278,7 @@ const actions = {
     if (
       !(await ask(
         `Update to version ${esc(UP.version)}?`,
-        `${notes.length ? `<ul class="upn">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}<p class="mut">Gaming Center will close and open again by itself. Your level, packs and profile stay as they are.</p>`,
+        `${notes.length ? `<ul class="upn">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}<p class="mut">Rovex will close and open again by itself. Your level, packs and profile stay as they are.</p>`,
         'Update now',
       ))
     )
@@ -2287,8 +2288,8 @@ const actions = {
   async movein() {
     if (
       !(await ask(
-        'Install Gaming Center?',
-        '<ul class="upn"><li>Open it from the Start menu or your desktop, like any other app</li><li>It opens faster</li><li>Updates replace the installed app, so there are no files to look after</li></ul><p class="mut">Gaming Center closes, installs and opens again by itself. Your level, cards and profile stay as they are. The file you open now goes to the Recycle Bin.</p>',
+        'Install Rovex?',
+        '<ul class="upn"><li>Open it from the Start menu or your desktop, like any other app</li><li>It opens faster</li><li>Updates replace the installed app, so there are no files to look after</li></ul><p class="mut">Rovex closes, installs and opens again by itself. Your level, cards and profile stay as they are. The file you open now goes to the Recycle Bin.</p>',
         'Install',
       ))
     )
@@ -2736,7 +2737,7 @@ gc.call('init')
         if (u.offer) offerInstall();
         if (u.outcome === 'installed')
           toast(
-            '<b>Gaming Center is installed.</b> Open it from the Start menu or your desktop. The old file is in the Recycle Bin.',
+            '<b>Rovex is installed.</b> Open it from the Start menu or your desktop. The old file is in the Recycle Bin.',
             'good',
             12000,
           );

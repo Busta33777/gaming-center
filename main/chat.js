@@ -1,4 +1,4 @@
-// Steam Chat inside Gaming Center, in the app's window or in the in-game overlay. Steam has no chat for other apps to use, so this
+// Steam Chat inside Rovex, in the app's window or in the in-game overlay. Steam has no chat for other apps to use, so this
 // shows Steam's own web chat in a panel. The player signs in on Steam's page, and nothing here reads the page, the messages or the password.
 const { app, BrowserWindow, Menu, WebContentsView, session, shell } = require('electron');
 

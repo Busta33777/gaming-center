@@ -92,13 +92,13 @@ export const DEF = {
   avatarFile: null,
   avatarShape: 'squircle',
   frame: 'line',
-  background: 'deepsea',
+  background: 'rovex',
   backgroundFile: null,
   backgroundGame: null,
   bgDim: 25,
   bgBlur: 0,
-  accent: 'tide',
-  base: 'midnight',
+  accent: 'rovex',
+  base: 'void',
   font: 'sora',
   nameStyle: 'plain',
   title: 'newcomer',
@@ -153,7 +153,7 @@ export function setLight(on) {
 export const isLight = () => document.documentElement.classList.contains('light');
 export function colors(p, light = isLight()) {
   const c =
-    p.accent === 'custom' ? { a: p.accentA || '#3b8cff', b: p.accentB || '#2fd4f0' } : { ...(by(art.accents, p.accent) || art.accents[0]) };
+    p.accent === 'custom' ? { a: p.accentA || '#8000ff', b: p.accentB || '#00f5ff' } : { ...(by(art.accents, p.accent) || art.accents[0]) };
   const b = by(art.bases, p.base) || art.bases[0],
     [bg, s1, s2] = light ? b.light : [b.bg, b.s1, b.s2];
   const text = (to, ...on) => {
@@ -166,12 +166,21 @@ export function colors(p, light = isLight()) {
   if (light) for (const k of ['a', 'b']) for (let i = 0; i < 12 && contrast(c[k], s1) < 1.7; i++) c[k] = mix(c[k], '#1a2436', 0.08);
   const t = light ? text('#0a0d14', s2, bg) : onArt;
   const mid = mix(c.a, c.b, 0.5);
-  const ink = contrast('#ffffff', mid) >= 3.4 && contrast('#ffffff', c.b) > 2 ? '#ffffff' : '#0a0d14';
+  let ink = contrast('#ffffff', mid) >= 3.4 && contrast('#ffffff', c.b) > 2 ? '#ffffff' : '#0a0d14',
+    fill = 'linear-gradient(120deg, var(--a), var(--b))';
+  // From dark to very bright, no color of text can be read on both ends. Behind words the bright end is left out.
+  if (Math.min(contrast(ink, c.a), contrast(ink, c.b)) < 3.2 && contrast('#ffffff', c.a) >= 4.5) {
+    let t = 1;
+    while (t > 0 && contrast('#ffffff', mix(c.a, c.b, t)) < 4.5) t -= 0.05;
+    ink = '#ffffff';
+    fill = `linear-gradient(120deg, ${c.a}, ${mix(c.a, c.b, Math.max(0, t))})`;
+  }
   return {
     '--a': c.a,
     '--b': c.b,
     '--at': t,
     '--ink': ink,
+    '--fill': fill,
     '--bg': bg,
     '--s1': s1,
     '--s2': s2,

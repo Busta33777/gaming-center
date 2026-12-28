@@ -2,7 +2,7 @@
 // and games people add themselves.
 //
 // It only reads what the launchers and Windows note down about installed games. It never opens a launcher's sign-in files. These
-// services don't share playtime with other apps, so Gaming Center counts it itself while a game runs. For Minecraft Java it also
+// services don't share playtime with other apps, so Rovex counts it itself while a game runs. For Minecraft Java it also
 // reads the time played that the game keeps in each world.
 const fs = require('fs');
 const path = require('path');
@@ -522,7 +522,7 @@ function mark(s) {
     s.worlds[w] = m;
   }
   if (!grown) return changed;
-  // The minutes Gaming Center counted itself are the same ones, so only the rest is added.
+  // The minutes Rovex counted itself are the same ones, so only the rest is added.
   const more = grown - local.java;
   local.java = Math.max(0, -more);
   keep();
