@@ -1,7 +1,8 @@
 // The opening animations people can pick from in Settings. Each one is some markup, its length and its sounds; the movement and
 // its timings are in style.css under the same name. Whatever has data-hole is where the app shows through at the end.
-// what: { name (already safe to use as HTML), level, covers (pictures of the most played games), logo(size, id) }
-const word = what => `<div class="iw2"><b>Gaming Center</b><span>Welcome back, ${what.name}</span></div>`;
+// what: { name (who is signed in, already safe to use as HTML; empty if nobody is), level (empty too), covers (pictures of the most played games), logo(size, id) }
+const hello = what => (what.name ? `<span>Welcome back, ${what.name}</span>` : '');
+const word = what => `<div class="iw2"><b>Gaming Center</b>${hello(what)}</div>`;
 
 // ---- letters made of blocks, for Arcade ----
 const LETTERS = {
@@ -70,7 +71,7 @@ export const intros = [
 <circle class="idisc" cx="128" cy="128" r="124" fill="url(#ing)"/><path class="iarc" pathLength="100" d="M181 83 A69 69 0 1 0 197 128" fill="none" stroke="#fff" stroke-width="25" stroke-linecap="round"/>
 <g class="iarm"><path d="M112 114 L190 109 A21 21 0 0 1 193 150 L118 146 Z" fill="#fff"/><circle cx="193" cy="129" r="29" fill="#fff"/><circle cx="193" cy="129" r="14" fill="#1a78c4"/></g>
 <g class="ihub"><circle cx="116" cy="130" r="32" fill="#fff"/><circle cx="116" cy="130" r="19" fill="none" stroke="#124a94" stroke-width="7"/></g></svg></div>
-<div class="iword"><b>Gaming Center</b><span>Welcome back, ${what.name}</span></div></div>`,
+<div class="iword"><b>Gaming Center</b>${hello(what)}</div></div>`,
     thumb: what => `<i class="th-ring"></i>${what.logo(46, 'th1')}`,
   },
   {
@@ -111,7 +112,7 @@ export const intros = [
       ],
     ],
     html: what =>
-      `<div class="istg pl"><div class="pl-box" data-hole><i class="pl-rays"></i>${[-2, -1, 1, 2].map(n => `<i class="pl-card" style="--n:${n}"></i>`).join('')}<div class="pl-win"><i class="pl-back"></i><div class="pl-face">${what.logo(112, 'plf')}<small>Level ${what.level}</small></div></div><div class="pl-pack"><i class="pl-top"></i><div class="pl-bot">${what.logo(84, 'plp')}</div></div><i class="pl-flash"></i></div>${word(what)}</div>`,
+      `<div class="istg pl"><div class="pl-box" data-hole><i class="pl-rays"></i>${[-2, -1, 1, 2].map(n => `<i class="pl-card" style="--n:${n}"></i>`).join('')}<div class="pl-win"><i class="pl-back"></i><div class="pl-face">${what.logo(112, 'plf')}${what.level ? `<small>Level ${what.level}</small>` : ''}</div></div><div class="pl-pack"><i class="pl-top"></i><div class="pl-bot">${what.logo(84, 'plp')}</div></div><i class="pl-flash"></i></div>${word(what)}</div>`,
     thumb: what =>
       `<i class="th-card" style="--n:-1"></i><i class="th-card" style="--n:1"></i><i class="th-card top" style="--n:0">${what.logo(24, 'th2')}</i>`,
   },
@@ -153,7 +154,7 @@ export const intros = [
       ],
     ],
     html: what =>
-      `<div class="istg ar"><div class="ar-tube"><i class="ar-sun"></i><i class="ar-floor"></i><div class="ar-mid"><div class="ar-word" data-hole>${blocks(['GAMING', 'CENTER'], 'arw')}</div><div class="ar-load"><i></i></div><p><b>Player 1</b><span>${what.name}</span><b>Level</b><span>${what.level}</span></p></div><i class="ar-lines"></i></div></div>`,
+      `<div class="istg ar"><div class="ar-tube"><i class="ar-sun"></i><i class="ar-floor"></i><div class="ar-mid"><div class="ar-word" data-hole>${blocks(['GAMING', 'CENTER'], 'arw')}</div><div class="ar-load"><i></i></div><p>${what.name ? `<b>Player 1</b><span>${what.name}</span>` : ''}${what.level ? `<b>Level</b><span>${what.level}</span>` : ''}</p></div><i class="ar-lines"></i></div></div>`,
     thumb: () => `<i class="th-floor"></i>${blocks(['GC'], 'th3')}`,
   },
   {

@@ -2593,8 +2593,9 @@ gc.on('stuck', ({ k, on }) => {
 function introWhat() {
   const l = games().filter(g => g.art.cap.length);
   return {
-    name: esc(P().name),
-    level: n0(sum.level),
+    // The account that is signed in, not the Steam name of this PC. Nobody signed in: no name.
+    name: gate.signedIn() ? esc(gate.name()) : '',
+    level: gate.signedIn() ? n0(sum.level) : '',
     covers: l
       .sort((x, y) => y.minutes - x.minutes)
       .slice(0, 18)

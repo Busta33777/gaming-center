@@ -44,6 +44,7 @@ import {
   storesIn,
 } from './look.js';
 import { inspect, closeInspect, opens } from './inspect.js';
+import { intros, introOf } from './intros.js';
 import { TABS as PARTS, editBody, picked, looked, lookAny, moved, shown } from './edit.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -114,6 +115,7 @@ async function load(part, have) {
 async function forget() {
   await caches.delete(DATA);
   localStorage.removeItem('gc-edit');
+  localStorage.removeItem('gc-who');
   E = { ...BLANK };
   D = A = null;
   at = 0;
@@ -125,6 +127,7 @@ async function forget() {
 function take(x) {
   D = x.data;
   at = x.at;
+  localStorage.setItem('gc-who', D.who || '');
   G = Object.fromEntries(D.games.map(g => [g.key, { ...g, art: { cap: [], hero: [], logo: [], head: [], icon: [], ...g.art } }]));
   if (!F.live && D.friends) F = { ...F, list: D.friends.list.map(f => ({ ...f, state: 'offline', game: '' })), at: D.friends.at };
   if (E.at && D.edited >= E.at)
@@ -829,7 +832,7 @@ const pages = {
           ]
             .map(([v, t]) => `<button data-act="mode" data-v="${v}" aria-pressed="${mode() === v}"><i class="m-${v}"></i>${t}</button>`)
             .join('')}</div><p class="mut">Automatic follows this iPhone, sunset schedule included. Your PC has its own setting.</p>`,
-    )}${box('Connection', `<p class="mut">Connected to your PC’s Gaming Center ${esc(D.app)}. New playtime, achievements and cards arrive while the PC app is open. Friends come straight from Steam, so they work even when your PC is off.</p><p class="mut">Last change from your PC: ${when(at)}.</p>`)}
+    )}${box('Opening animation', `<label class="tog"><span><b>Play when the app opens</b><small>Tap the screen to skip it</small></span><input type="checkbox" role="switch" data-introon ${introOn() ? 'checked' : ''}></label><p class="mut">Pick one to use it and see it play.</p><div class="ipicks">${introPicks()}</div>`)}${box('Connection', `<p class="mut">Connected to your PC’s Gaming Center ${esc(D.app)}. New playtime, achievements and cards arrive while the PC app is open. Friends come straight from Steam, so they work even when your PC is off.</p><p class="mut">Last change from your PC: ${when(at)}.</p>`)}
     ${box('Privacy', '<p class="mut">Only your own connected phones can open this copy of your library. They can change your profile, and nothing else on your PC. A change waits online until your PC has saved it.</p>')}
     <button class="btn mout" data-act="leave">Disconnect this phone</button><p class="msync">Not affiliated with Valve, Epic Games, Apple or any other game service.</p>`,
   ],
@@ -923,6 +926,94 @@ function say(t) {
   }, 3500);
 }
 
+// ---- opening animation ----
+// The same ones as on the PC (see intros.js), without sound because an iPhone only allows that after a tap. This phone has its own choice.
+const introStyle = () => introOf(localStorage.getItem('gc-intro')).id,
+  introOn = () => localStorage.getItem('gc-intro-off') === null;
+const NEED = { machine: [400, 330], pull: [470, 500], arcade: [1, 1], games: [420, 330] }; // the room each one wants
+function introWhat() {
+  return {
+    name: esc(localStorage.getItem('gc-who') || ''), // kept by itself, in case the phone cleared the library
+    level: D ? n0(D.sum.level) : '',
+    covers: D
+      ? most()
+          .filter(g => g.art.cap.length)
+          .slice(0, 18)
+          .map(g => pic(g.art.cap))
+      : [],
+    logo: art.logo,
+  };
+}
+const introPicks = () => {
+  const what = introWhat();
+  return intros
+    .map(
+      x =>
+        `<button class="ipick" data-act="intropick" data-v="${x.id}" aria-pressed="${introStyle() === x.id}"><span class="ith" aria-hidden="true">${x.thumb(what)}</span><b>${x.name}</b><small>${x.about}</small></button>`,
+    )
+    .join('');
+};
+const nap = ms => new Promise(r => setTimeout(r, ms));
+let playing = 0;
+async function intro(again) {
+  const e = $('#intro'),
+    me = ++playing;
+  const clear = () => {
+    e.hidden = true;
+    e.innerHTML = e.className = '';
+    document.documentElement.classList.remove('enter');
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (again) say('Reduce Motion is on in this iPhone’s settings, so it stays off.');
+    return clear();
+  }
+  if (!again && !introOn()) return clear();
+  const x = introOf(introStyle()),
+    [w, h] = NEED[x.id];
+  clear();
+  e.style.setProperty('--fit', Math.min(1, (innerWidth - 24) / w, (innerHeight - 24) / h).toFixed(3));
+  e.style.setProperty('--dx', '0px'); // the name goes under the logo here, so the logo stays in the middle
+  e.className = x.id;
+  e.hidden = false;
+  e.innerHTML = x.html(introWhat());
+  const pics = [...e.querySelectorAll('img')].map(i => {
+    i.loading = 'eager';
+    return i.decode().catch(() => {});
+  });
+  const fonts = ['Sora', 'Space Grotesk'].map(f => document.fonts.load(`700 50px "${f} Variable"`).catch(() => {}));
+  await Promise.race([Promise.all([...fonts, ...pics]), nap(900)]);
+  // The iPhone app shows its launch picture until the page has loaded, and that fades first.
+  if (!again && native?.tap) {
+    if (document.readyState !== 'complete') await Promise.race([new Promise(r => addEventListener('load', r, { once: true })), nap(3000)]);
+    await nap(350);
+  }
+  if (me !== playing) return;
+  e.getBoundingClientRect(); // everything is in its first position before it starts moving
+  e.classList.add('go');
+  let done = false;
+  const out = () => {
+    if (done || me !== playing) return;
+    done = true;
+    clearTimeout(t);
+    e.onclick = null;
+    const b = $('[data-hole]', e).getBoundingClientRect();
+    e.style.setProperty('--hx', b.left + b.width / 2 + 'px');
+    e.style.setProperty('--hy', b.top + b.height / 2 + 'px');
+    e.classList.add('out');
+    document.documentElement.classList.add('enter');
+    setTimeout(() => me === playing && clear(), 700);
+  };
+  const t = setTimeout(out, x.ms);
+  e.onclick = c => {
+    c.stopPropagation();
+    out();
+  };
+}
+const opening = () =>
+  intro().catch(() => {
+    $('#intro').hidden = true;
+  });
+
 // ---- first time ----
 function welcome(note = '') {
   const home = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
@@ -998,6 +1089,11 @@ const actions = {
     shade();
     draw(true);
   },
+  async intropick(d) {
+    localStorage.setItem('gc-intro', d.v);
+    document.querySelectorAll('.ipicks button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v));
+    await intro(true);
+  },
   back() {
     // Straight to the list when this page was opened from outside.
     if (history.state?.in) history.back();
@@ -1065,6 +1161,11 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target,
     d = t.dataset;
+  if (d.introon !== undefined) {
+    if (t.checked) localStorage.removeItem('gc-intro-off');
+    else localStorage.setItem('gc-intro-off', '1');
+    return;
+  }
   if (d.photo) return void photo(t).catch(x => say(x.message));
   if (d.show) return change(shown(profile().showcases, d.show, t.checked));
   if (d.p && t.tagName === 'SELECT') {
@@ -1105,8 +1206,10 @@ shade();
   if (saved) {
     take({ at: +saved.headers.get('x-at'), data: await unpack(saved) });
     draw();
+    opening();
     return refresh();
   }
+  opening();
   try {
     await begin();
   } catch (e) {

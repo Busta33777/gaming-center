@@ -15,7 +15,7 @@ const pack = o => zlib.gzipSync(JSON.stringify(o), { level: 9 });
 // ---- what the phone gets ----
 // pictures: { avatar, background } as data addresses, for people who use their own.
 // edited: the last profile change from a phone that arrived here, so the phone knows it was saved.
-function build({ save, library, sum, name, owner, version, friends, latest, pictures, edited = 0 }) {
+function build({ save, library, sum, name, who, owner, version, friends, latest, pictures, edited = 0 }) {
   const src = save.profile || {},
     shown = library.filter(g => !save.meta[g.key]?.hidden),
     has = new Set(shown.map(g => g.key));
@@ -33,6 +33,7 @@ function build({ save, library, sum, name, owner, version, friends, latest, pict
     edit: true,
     edited,
     owner: !!owner,
+    who: str(who, 32) || '', // the username of the account, for the opening animation
     profile,
     pictures,
     sum: {

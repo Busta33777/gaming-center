@@ -4164,7 +4164,7 @@ button.nowupd:hover {
   mask-image: radial-gradient(circle at var(--hx) var(--hy), transparent calc(var(--hole) - 90px), #000 var(--hole));
   animation: ihole 0.68s cubic-bezier(0.45, 0, 0.8, 0.7) forwards;
 }
-.out .istage {
+#intro.out .istage {
   animation: iaway 0.3s ease-in forwards;
 }
 .enter #view {
@@ -4600,7 +4600,7 @@ button.fp-n:hover b {
   display: grid;
   justify-items: center;
 }
-.out .istg {
+#intro.out .istg {
   animation: iaway 0.3s ease-in forwards;
 }
 .iw2 {
@@ -4775,6 +4775,21 @@ button.fp-n:hover b {
   inset: -40%;
   background: linear-gradient(110deg, transparent 38%, #ffffff66 47%, #b7f3ff55 52%, transparent 62%);
   transform: translateX(-70%);
+}
+/* Safari shows the far side of the card too, so only one side is there at a time. They swap while the card is edge-on. */
+.pl-face {
+  visibility: hidden;
+}
+.go .pl-face {
+  animation: plshow 0.01s 1.56s forwards;
+}
+.go .pl-back {
+  animation: plhide 0.01s 1.56s forwards;
+}
+@keyframes plhide {
+  to {
+    visibility: hidden;
+  }
 }
 .go .pl-face::after {
   animation: plshine 0.95s 1.8s ease-out forwards;

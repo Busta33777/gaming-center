@@ -675,6 +675,7 @@ function phoneData() {
   const f = readJson(FRIENDS),
     mine = f && f.account === lib.steam.account && Array.isArray(f.list) ? { at: f.at, list: f.list } : null;
   return phone.build({
+    who: account.state() === 'in' ? account.name() : '',
     save: S,
     library: lib.games,
     sum: sum(),
