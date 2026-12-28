@@ -828,6 +828,81 @@ body.m {
   }
 }
 
+/* ---- one card up close (the card itself is in pc.css) ---- */
+.mcards .card:hover {
+  transform: none;
+}
+.mcards .card:active {
+  transform: scale(0.97);
+}
+.m #inspect {
+  background: #06090ffa;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  padding: var(--top) env(safe-area-inset-right) max(14px, var(--low)) env(safe-area-inset-left);
+}
+.m .ins-stage {
+  container-type: size;
+}
+.m .ins-card {
+  width: min(calc((100cqh - 40px) * 5 / 7), 100cqw - 56px, 440px);
+}
+.m .ins-back svg,
+.m .ins-back img {
+  width: 40%;
+  height: auto;
+}
+.m .ins-side {
+  align-self: end;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+.m .ins-side h2 {
+  font-size: 22px;
+}
+.m .ins-side dl {
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 16px;
+  margin-top: 10px;
+}
+.m .ins-side dl div {
+  grid-template-columns: 58px 1fr;
+}
+.m .ins-info p:not(.ins-game) {
+  margin-top: 8px;
+}
+.m .ins-side .acts {
+  margin-top: 14px;
+}
+.m .ins-side .acts .btn {
+  flex: 1;
+  justify-content: center;
+}
+.m .ins-go {
+  justify-content: center;
+  margin-top: 8px;
+}
+@media (min-width: 700px) and (orientation: landscape) {
+  .m #inspect {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) 340px;
+  }
+  .m .ins-side {
+    align-self: center;
+    padding: 0 24px 0 0;
+  }
+  .m .ins-side dl {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .m .ins-side dl div {
+    grid-template-columns: 90px 1fr;
+  }
+  .m .ins-go {
+    justify-content: flex-start;
+  }
+}
+
 /* ---- first time ---- */
 .mwel {
   display: grid;

@@ -1522,6 +1522,8 @@ dd {
   place-items: center;
   perspective: 1500px;
   min-height: 0;
+  overflow: hidden;
+  touch-action: none;
 }
 .ins-card {
   --px: 0.5;
@@ -1540,6 +1542,20 @@ dd {
 }
 .ins-turn.over {
   transform: rotateY(180deg);
+}
+/* Only one side is there at a time, changed halfway. Not every browser hides the far side by itself. */
+.ins-front,
+.ins-back {
+  transition: visibility 0s 0.16s;
+}
+.ins-turn:not(.over) .ins-back,
+.ins-turn.over .ins-front {
+  visibility: hidden;
+}
+.ins-back span {
+  display: grid;
+  place-items: center;
+  width: 100%;
 }
 .ins-front,
 .ins-back {

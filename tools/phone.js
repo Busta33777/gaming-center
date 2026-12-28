@@ -17,6 +17,7 @@ for (const [from, to] of [
   ['ui/badge.js', 'badge.js'],
   ['ui/look.js', 'look.js'],
   ['ui/edit.js', 'edit.js'],
+  ['ui/inspect.js', 'inspect.js'],
   ['ui/style.css', 'pc.css'],
 ])
   fs.copyFileSync(path.join(ROOT, from), path.join(APP, to));

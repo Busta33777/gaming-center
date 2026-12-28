@@ -43,6 +43,7 @@ import {
   storeOf,
   storesIn,
 } from './look.js';
+import { inspect, closeInspect, opens } from './inspect.js';
 import { TABS as PARTS, editBody, picked, looked, lookAny, moved, shown } from './edit.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -434,7 +435,9 @@ const allCards = c =>
       ),
     )
     .sort((a, b) => b.v - a.v || c.G[b.k].minutes - c.G[a.k].minutes);
-const cardRow = (c, l) => `<div class="mcards">${l.map(x => cardOf(c.G[x.k], x.i, { foil: x.foil, count: x.n })).join('')}</div>`;
+// Tapping a card opens it up close.
+const card = (g, i, o) => cardOf(g, i, { ...o, attr: opens(g, i, o) });
+const cardRow = (c, l) => `<div class="mcards">${l.map(x => card(c.G[x.k], x.i, { foil: x.foil, count: x.n })).join('')}</div>`;
 // A game somebody else plays opens my own page for it if I have it too.
 const lineOf = (c, g, note) =>
   G[g.key] ? line(g, note) : `<div class="mline">${thumb(g)}<span class="gr"><b>${esc(g.name)}</b><small>${note}</small></span></div>`;
@@ -703,7 +706,7 @@ const pages = {
     const g = G[k];
     if (!g) return ['', '<p class="mnone">That game isn’t in your library any more.</p>'];
     const playing = F.list.filter(f => f.state === 'game' && f.game.toLowerCase() === g.name.toLowerCase()),
-      set = [0, 1, 2, 3, 4, 5].map(i => ({ i, n: (D.cards[k]?.[i] || 0) + (D.foils[k]?.[i] || 0), foil: !!D.foils[k]?.[i] })),
+      set = [0, 1, 2, 3, 4, 5].map(i => ({ i, n: (D.cards[k]?.[i] || 0) + (D.foils[k]?.[i] || 0), foils: D.foils[k]?.[i] || 0 })),
       facts = [
         g.installed && ['On your PC', `Installed${g.size ? `, ${size(g.size)}` : ''}`],
         g.status && ['Your status', STATUS[g.status]],
@@ -718,7 +721,7 @@ const pages = {
       ${playing.length ? box('Friends playing now', `<div class="mlist">${playing.map(friendRow).join('')}</div>`) : ''}
       ${facts.length ? box('', `<dl class="mfacts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`) : ''}
       ${g.notes ? box('Your notes', `<p class="bio">${esc(g.notes)}</p>`) : ''}
-      ${set.some(x => x.n) ? box(`Cards <em>${set.filter(x => x.n).length} of 6</em>`, `<div class="mcards">${set.map(x => cardOf(g, x.i, { foil: x.foil, count: x.n, off: !x.n })).join('')}</div>`) : ''}
+      ${set.some(x => x.n) ? box(`Cards <em>${set.filter(x => x.n).length} of 6</em>`, `<div class="mcards">${set.map(x => card(g, x.i, { foil: x.foils > 0, foils: x.foils, count: x.n, off: !x.n })).join('')}</div>`) : ''}
       ${box(`${prize(g)}${g.ach ? ` <em>${n0(g.ach.got)} of ${n0(g.ach.total)}</em>` : ''}`, `${g.ach ? bar(g.ach.got, g.ach.total) : ''}<div id="agl">${achRows(g)}</div>`)}
       ${g.store === 'steam' ? `<a class="btn mout" href="https://store.steampowered.com/app/${esc(g.key.split(':')[1])}" target="_blank" rel="noopener">${ic('shop')}Steam store page</a>` : ''}`,
     ];
@@ -974,6 +977,7 @@ document.addEventListener('submit', async e => {
 
 // ---- taps ----
 const actions = {
+  card: (d, e) => inspect(e, [...e.parentElement.querySelectorAll('[data-act=card]')], true),
   refresh: () => refresh(true),
   part(d) {
     part = d.v;
@@ -1073,7 +1077,10 @@ document.addEventListener('change', e => {
     draw(true);
   }
 });
-addEventListener('popstate', () => draw());
+addEventListener('popstate', () => {
+  closeInspect();
+  draw();
+});
 day.addEventListener('change', () => {
   shade();
   draw(true);

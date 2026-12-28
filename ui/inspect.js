@@ -1,7 +1,8 @@
-// Looking at one card up close. It leans with the mouse and catches the light, and it can be turned over and zoomed.
+// Looking at one card up close, on the PC and on the phone. It leans with the mouse or a finger and catches the light, and it can be
+// turned over and zoomed.
 // It sits on top of everything, so an opened pack is still there afterwards.
 import * as art from './art.js';
-import { ic, n0 } from './look.js';
+import { esc, ic, n0 } from './look.js';
 
 const XP = [5, 10, 25, 100]; // the same as in main/progress.js, which gives them out
 let box = null,
@@ -10,9 +11,16 @@ let box = null,
   before = null,
   still = false;
 // Where the light is and where it is going (0 to 1), and how far it is zoomed in.
-let light, goal, zoom, goalZoom, moved;
+let light, goal, zoom, goalZoom, moved, last;
+// Fingers (or the pressed mouse) on the card: where each one is, whether it was dragged, and how far apart two of them started.
+let down = new Map(),
+  dragged = false,
+  pinch = null;
 
 export const inspecting = () => !!box;
+// What makes a drawn card open up close (cardOf's o.attr). o.count: copies, o.foils: how many of them are foil
+export const opens = (g, slot, o) =>
+  `role="button" tabindex="0" data-act="card" data-n="${o.count || 0}" data-foils="${o.foils || 0}" aria-label="${esc(`Look closer: ${art.cardNames[slot]}, ${g.name}`)}"`;
 
 const $ = s => box.querySelector(s);
 const fact = (t, v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;
@@ -53,9 +61,13 @@ function frame(t) {
   if (!box) return;
   // Left alone, the card sways a little, so a foil keeps moving.
   if (!still && t - moved > 2500) goal = [0.5 + 0.32 * Math.sin(t / 1500), 0.45 + 0.22 * Math.cos(t / 2100)];
-  const k = still ? 1 : 0.13;
+  // The same speed on every screen, however many pictures a second it shows.
+  const steps = Math.min(6, Math.max(0, t - last) / 16.7),
+    ease = v => (still ? 1 : 1 - (1 - v) ** steps),
+    k = ease(0.13);
+  last = t;
   light = light.map((v, i) => v + (goal[i] - v) * k);
-  zoom += (goalZoom - zoom) * (still ? 1 : 0.16);
+  zoom += (goalZoom - zoom) * ease(0.16);
   const [x, y] = light,
     s = $('.ins-card').style;
   s.setProperty('--px', x.toFixed(4));
@@ -68,6 +80,10 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
+const apart = () => {
+  const [a, b] = [...down.values()];
+  return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+};
 const turn = () => $('.ins-turn').classList.toggle('over');
 const setZoom = z => {
   goalZoom = Math.min(2.6, Math.max(1, z));
@@ -83,7 +99,10 @@ export function inspect(card, list, motion) {
   light = [0.5, 0.45];
   goal = [0.34, 0.3];
   zoom = still ? 1 : 0.8;
-  moved = performance.now();
+  moved = last = performance.now();
+  down = new Map();
+  dragged = false;
+  pinch = null;
   box = document.createElement('div');
   box.id = 'inspect';
   box.className = 'onart';
@@ -98,13 +117,38 @@ export function inspect(card, list, motion) {
   box.addEventListener('click', e => {
     e.stopPropagation();
     const b = e.target.closest('[data-ins]')?.dataset.ins;
+    if (!b && dragged) return; // the end of a drag, not a tap
     if (b === 'turn' || (!b && e.target.closest('.ins-card'))) turn();
     else if (b === 'zoom') setZoom(goalZoom > 1 ? 1 : 1.9);
     else if (b === 'prev') show(at - 1);
     else if (b === 'next') show(at + 1);
     else if (b === 'close' || !e.target.closest('.ins-side')) closeInspect();
   });
+  box.addEventListener('pointerdown', e => {
+    if (e.isPrimary) {
+      down.clear();
+      dragged = false;
+    }
+    if (!e.target.closest('.ins-side')) down.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+    pinch = down.size === 2 ? { apart: apart(), zoom: goalZoom } : null;
+  });
+  for (const n of ['pointerup', 'pointercancel'])
+    box.addEventListener(n, e => {
+      down.delete(e.pointerId);
+      pinch = null;
+    });
   box.addEventListener('pointermove', e => {
+    const p = down.get(e.pointerId);
+    if (p) {
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (Math.hypot(p.x - p.sx, p.y - p.sy) > 8) dragged = true;
+    }
+    if (pinch) {
+      dragged = true;
+      moved = performance.now();
+      return setZoom((pinch.zoom * apart()) / pinch.apart);
+    }
     const r = $('.ins-stage').getBoundingClientRect(),
       w = $('.ins-card').offsetWidth,
       h = $('.ins-card').offsetHeight;

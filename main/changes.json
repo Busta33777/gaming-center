@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.13.1",
+    "date": "2026-12-27",
+    "changes": [
+      "The card close-up moves at the same speed on every screen",
+      "Fixed: zooming in on a card could cover the buttons next to it",
+      "Fixed: dragging across a card in the close-up turned it over",
+      "The iPhone app has the new foil cards and the close-up too. Tap a card to open it, drag to tilt it, and pinch to zoom"
+    ]
+  },
+  {
     "version": "1.13.0",
     "date": "2026-12-27",
     "changes": [

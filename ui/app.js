@@ -42,7 +42,7 @@ import {
   storesIn,
 } from './look.js';
 import * as gate from './gate.js';
-import { inspect, inspecting } from './inspect.js';
+import { inspect, inspecting, opens } from './inspect.js';
 import { TABS, editBody, picked, looked, lookAny, moved, shown } from './edit.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -134,15 +134,7 @@ const banner = g =>
     ? `${pic(g.art.cap, 'hbg blur')}<div class="hs"></div>${pic(g.art.cap, 'hbox')}`
     : `${pic([...g.art.hero, ...g.art.head], 'hbg')}<div class="hs"></div>`;
 // Every card can be looked at up close. In a pack the button around it does that, once it is turned over.
-const card = (k, slot, o = {}) =>
-  G[k]
-    ? cardOf(G[k], slot, {
-        ...o,
-        attr: o.dealt
-          ? ''
-          : `role="button" tabindex="0" data-act="card" data-n="${o.count || 0}" data-foils="${o.foils || 0}" aria-label="${esc(`Look closer: ${art.cardNames[slot]}, ${G[k].name}`)}"`,
-      })
-    : '';
+const card = (k, slot, o = {}) => (G[k] ? cardOf(G[k], slot, { ...o, attr: o.dealt ? '' : opens(G[k], slot, o) }) : '');
 const cap = g => `<div class="cap" style="--h:${hue(g.name)}"><b>${esc(g.name)}</b>${pic([...g.art.cap, ...g.art.head])}</div>`;
 // A game without a picture gets its first letter.
 const quickPic = g => {
