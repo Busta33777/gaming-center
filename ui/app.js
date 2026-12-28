@@ -187,8 +187,8 @@ const updText = () =>
     latest: 'You have the newest version.',
     failed: esc(UP.error || ''),
     ready: `Version ${esc(UP.version)} is ready.`,
-    downloading: 'Downloading the update.',
-    restarting: 'Restarting to finish the update.',
+    downloading: 'Downloading.',
+    restarting: 'Restarting to finish.',
   })[UP.state] || '';
 // The change log. Every version is in main/changes.json, and tools/release.js won't prepare a version that isn't in it.
 let CH = [];
@@ -219,7 +219,13 @@ function gotUpdate(s) {
     if (b) b.innerHTML = updAct();
   }
 }
-const updAct = () =>
+let portable = false; // the single file that needs no installing
+const moveBtn = () =>
+  portable && !['downloading', 'restarting'].includes(UP.state)
+    ? '<button class="btn sm" data-act="movein">Install on this PC</button>'
+    : '';
+const updAct = () => updOne() + moveBtn();
+const updOne = () =>
   UP.state === 'ready'
     ? '<button class="btn pri sm" data-act="update">Update</button>'
     : ['latest', 'failed'].includes(UP.state)
@@ -1159,7 +1165,7 @@ const pages = {
       ${SH.state === 'off' ? '' : `<section class="panel"><h2>iPhone app</h2><div id="phset">${phoneSet()}</div></section>`}
       <section class="panel"><h2>Backup</h2><p class="mut">Saves your profile, cards, badges, notes and collections to one file.</p><div class="acts"><button class="btn" data-act="backup">Save a backup</button><button class="btn" data-act="restore">Restore</button></div></section>
       <section class="panel"><h2>Hidden games</h2>${hid.length ? hid.map(g => `<div class="lk"><span class="gr">${esc(g.name)}</span><button class="lnk" data-act="hide" data-k="${esc(g.key)}">Show again</button></div>`).join('') : '<p class="mut">Nothing hidden. Right-click any game to hide it.</p>'}</section>
-      <section class="panel about">${art.logo(56, 'ab')}<div><b>Gaming Center ${esc(D.version)}</b><p class="mut">A personal launcher. Not affiliated with Valve, Epic Games, Microsoft, Sony or any other game service.</p><p class="mut" id="updt" role="status">${updText()}</p><div id="updb">${updAct()}</div></div></section></div></div>
+      <section class="panel about">${art.logo(56, 'ab')}<div><b>Gaming Center ${esc(D.version)}</b><p class="mut">A personal launcher. Not affiliated with Valve, Epic Games, Microsoft, Sony or any other game service.</p><p class="mut" id="updt" role="status">${updText()}</p><div id="updb" class="acts">${updAct()}</div></div></section></div></div>
       <section class="panel wide"><h2>Opening animation</h2>${tg('intro', 'Play when the app starts', 'Click or press a key to skip it')}<p class="mut">Pick one to use it and see it play.</p><div class="ipicks" id="ipicks">${introPicks()}</div></section>
       <section class="panel clog" id="clog" tabindex="-1"><h2>Change log</h2>${changeLog()}</section>`;
   },
@@ -2278,6 +2284,17 @@ const actions = {
       return;
     await gc.call('updateInstall');
   },
+  async movein() {
+    if (
+      !(await ask(
+        'Install Gaming Center?',
+        '<ul class="upn"><li>Open it from the Start menu or your desktop, like any other app</li><li>It opens faster</li><li>Updates replace the installed app, so there are no files to look after</li></ul><p class="mut">Gaming Center closes, installs and opens again by itself. Your level, cards and profile stay as they are. The file you open now goes to the Recycle Bin.</p>',
+        'Install',
+      ))
+    )
+      return;
+    await gc.call('moveIn');
+  },
   async updcheck() {
     gotUpdate({ state: 'idle' });
     gotUpdate(await gc.call('updateCheck'));
@@ -2657,6 +2674,15 @@ async function intro(again) {
 }
 
 $('#view').innerHTML = `<div class="empty">${art.logo(84, 'ld')}<p class="mut">Reading your libraries</p></div>`;
+// Asks once whether to install the single file, when nothing else is on the screen.
+function offerInstall() {
+  const t = setInterval(() => {
+    if (!gate.signedIn() || !$('#intro').hidden || !$('#overlay').hidden || document.hidden) return;
+    clearInterval(t);
+    gc.call('offered').catch(() => {});
+    actions.movein().catch(fail);
+  }, 1500);
+}
 // The first time somebody is signed in, and again after somebody else signed in.
 async function enter() {
   take(await gc.call('init'));
@@ -2683,7 +2709,7 @@ gc.call('init')
       ready: () => enter().catch(fail),
       update: () =>
         UP.state === 'ready'
-          ? `<p class="mut">Version ${esc(UP.version)} is ready. ${updAct()}</p>`
+          ? `<p class="mut">Version ${esc(UP.version)} is ready. ${updOne()}</p>`
           : ['downloading', 'restarting'].includes(UP.state)
             ? `<p class="mut">${updBtn()}</p>`
             : '',
@@ -2704,8 +2730,16 @@ gc.call('init')
       .catch(() => {});
     gc.call('updateState')
       .then(u => {
+        portable = !!u.portable;
         gotUpdate(u);
-        if (u.outcome)
+        if (u.offer) offerInstall();
+        if (u.outcome === 'installed')
+          toast(
+            '<b>Gaming Center is installed.</b> Open it from the Start menu or your desktop. The old file is in the Recycle Bin.',
+            'good',
+            12000,
+          );
+        else if (u.outcome)
           toast(
             u.outcome === 'updated'
               ? `Updated to version ${esc(D.version)}. <button class="lnk" data-act="whatsnew">What’s new</button>`

@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
+const { spawn } = require('child_process');
 const steam = require('./steam');
 const epic = require('./epic');
 const others = require('./others');
@@ -40,12 +41,14 @@ const update = require('./update');
 
 if (process.env.GC_DATA) app.setPath('userData', process.env.GC_DATA);
 app.setAppUserModelId('com.gamingcenter.app');
-if (!app.requestSingleInstanceLock()) app.exit(0);
+if (!app.requestSingleInstanceLock({ installed: update.installed })) app.exit(0);
 
 const DATA = app.getPath('userData');
 const USER = path.join(DATA, 'images');
 const SAVE = path.join(DATA, 'save.json');
 const UI = path.join(__dirname, '..', 'ui');
+const OFFERED = path.join(DATA, 'install-offered.json');
+let moved = false; // this is the installed app's first start
 
 let win = null,
   tray = null,
@@ -1117,7 +1120,18 @@ const api = {
   },
   pickImage,
   stop: stopGame,
-  updateState: () => ({ ...update.current(), outcome: update.outcome }),
+  updateState: () => {
+    // The single file offers to be installed, but only once on each PC. It stays possible in Settings.
+    const offer = update.portable && !fs.existsSync(OFFERED);
+    return { ...update.current(), outcome: moved ? 'installed' : update.outcome, portable: update.portable, offer };
+  },
+  offered: () => void writeJson(OFFERED, { at: Date.now() }),
+  moveIn: () =>
+    update.moveIn(() => {
+      flush();
+      quitting = true;
+      setTimeout(() => app.quit(), 700);
+    }),
   updateCheck: () => update.check(),
   changes: () => require('./changes.json'),
   updateInstall: () =>
@@ -1370,7 +1384,17 @@ function create() {
   chat.start(win, s => push('chat', s));
   win.loadURL('gc://app/index.html');
 }
-app.on('second-instance', show);
+app.on('second-instance', (e, argv, dir, from) => {
+  // Somebody opened the installed app while the single file was still running, so that one takes over.
+  if (!update.portable || !from?.installed) return show();
+  flush();
+  quitting = true;
+  const exe = argv[0];
+  app.once('quit', () => {
+    if (/\.exe$/i.test(exe || '') && fs.existsSync(exe)) spawn(exe, [], { detached: true, stdio: 'ignore', env: update.clear() }).unref();
+  });
+  app.quit();
+});
 // The last changes are sent before closing, so another PC has them right away. Never waits longer than a few seconds.
 let sent = false;
 app.on('before-quit', e => {
@@ -1413,6 +1437,7 @@ app.whenReady().then(async () => {
     win.setBackgroundColor(chrome().back);
     win.setTitleBarOverlay({ color: '#00000000', symbolColor: chrome().symbols, height: 44 });
   });
+  moved = update.movedIn(f => shell.trashItem(f));
   update.start(s => push('update', s));
   share.start(path.join(DATA, 'share.json'), {
     account: linkedSteam,

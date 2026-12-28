@@ -2,12 +2,16 @@
 
 Your games from Steam, Epic, the EA app, Battle.net, Minecraft and more in one library, with levels, booster packs and a profile you can customize. For Windows.
 
-**[Download Gaming Center](https://github.com/Busta33777/gaming-center/releases/latest/download/Gaming-Center.exe)**
+**[Download Gaming Center](https://github.com/Busta33777/gaming-center/releases/latest/download/Gaming-Center-Setup.exe)**
 
 1. Sign in to Steam, the Epic Games Launcher, or both on your PC.
-2. Download the file above and open it. There is nothing to install.
+2. Download the file above and open it. It installs Gaming Center for your Windows account, adds it to the Start menu and your desktop, and opens it. No administrator rights needed.
 3. The app isn't signed with a paid certificate, so Windows may show a warning. If you trust this download, choose More info, then Run anyway.
 4. Create a Gaming Center account with a username and password, then link your Steam and Epic Games accounts.
+
+If you already have an older Gaming Center open, quit it first: right-click its icon near the clock. To remove the app, use Windows Settings, Installed apps. Your progress is kept.
+
+Rather not install anything? [Gaming-Center.exe](https://github.com/Busta33777/gaming-center/releases/latest/download/Gaming-Center.exe) is the whole app in a single file.
 
 Sign in with the same username on another PC to get the same level, cards, gems and profile there.
 
@@ -54,6 +58,7 @@ You add your Xbox and PlayStation games by hand. Sony has no official way for ot
 - If you link your Xbox account, a key from Microsoft that can only read Xbox, locked by Windows in the same way. It stays on this PC, and Unlink in Settings deletes it
 - If you use Steam Chat, Steam's own sign-in cookies, the same as in a browser. Sign out in the chat page deletes them
 - If you turn on "Start with Windows", the usual Windows startup entry
+- If you install it, the app itself in %LOCALAPPDATA%\Programs\gaming-center, its shortcuts, and the usual entry in Windows' list of installed apps
 
 **What it connects to**
 
@@ -112,7 +117,7 @@ Disconnecting in Settings deletes the copy, and so does disconnecting your last 
 | `phone/` | The iPhone app |
 | `server/` | The small online service that keeps accounts, shared profiles and the copy for your phone |
 | `tools/` | The scripts that sign a new version and put the phone app together |
-| `build/` | The app's icon and logo |
+| `build/` | The app's icon and logo, and a small addition to the installer |
 
 Good places to start: [`main/steam.js`](main/steam.js) and [`main/epic.js`](main/epic.js) find your games, [`main/others.js`](main/others.js) finds those from every other service, [`main/xbox.js`](main/xbox.js) signs in to Xbox and reads your games there, [`main/consoles.js`](main/consoles.js) keeps Xbox and PlayStation games, [`main/friends.js`](main/friends.js) reads your friends list, [`main/achievements.js`](main/achievements.js) reads your achievements, [`main/badges.js`](main/badges.js) has every badge and what it takes, [`ui/badge.js`](ui/badge.js) draws them, [`main/account.js`](main/account.js) signs you in and keeps your PCs the same, [`main/share.js`](main/share.js) sends and gets profiles, [`main/chat.js`](main/chat.js) shows Steam Chat, [`ui/edit.js`](ui/edit.js) is the profile editor on both your PC and phone, and [`main/main.js`](main/main.js) ties it all together.
 
@@ -125,16 +130,16 @@ npm ci
 npm start
 ```
 
-To make your own `Gaming Center.exe` in the `dist` folder:
+To make your own `Gaming Center.exe` and `Gaming Center Setup.exe` in the `dist` folder:
 
 ```
 npm run build
 ```
 
-Your file won't be byte-for-byte the same as the download, because build details such as dates differ. Each release lists the SHA-256 of its official file, so you can check that your download is the real one:
+Your file won't be byte-for-byte the same as the download, because build details such as dates differ. Each release lists the SHA-256 of its official files, so you can check that your download is the real one:
 
 ```
-Get-FileHash .\Gaming-Center.exe
+Get-FileHash .\Gaming-Center-Setup.exe
 ```
 
 ## The online part

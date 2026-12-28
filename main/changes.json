@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.15.0",
+    "date": "2026-12-27",
+    "changes": [
+      "Gaming Center can be installed like any other app now, with a shortcut in the Start menu and on your desktop. If you use the single file, it offers this once, and it’s in Settings under the version number",
+      "The installed app opens faster, and updates replace it, so there are no files to look after",
+      "You can remove it in Windows Settings under Installed apps. Your progress is kept"
+    ]
+  },
+  {
     "version": "1.14.1",
     "date": "2026-12-27",
     "changes": [

@@ -1,7 +1,7 @@
 {
   "name": "gaming-center",
   "productName": "Gaming Center",
-  "version": "1.14.1",
+  "version": "1.15.0",
   "description": "Steam and Epic Games in one library, with levels, booster packs and a customizable profile.",
   "author": "Busta33777",
   "license": "GPL-3.0-only",
@@ -10,7 +10,7 @@
   "main": "main/start.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win portable"
+    "build": "electron-builder --win"
   },
   "dependencies": {
     "koffi": "3.5.1"
@@ -39,11 +39,25 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
     "portable": {
       "artifactName": "Gaming Center.exe"
+    },
+    "nsis": {
+      "artifactName": "Gaming Center Setup.exe",
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Gaming Center",
+      "uninstallDisplayName": "Gaming Center",
+      "differentialPackage": false
     }
   },
   "updates": {

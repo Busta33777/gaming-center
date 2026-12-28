@@ -1,12 +1,12 @@
-// Prepares an update for posting.  node tools/release.js <built exe> <output folder>
+// Prepares an update for posting.  node tools/release.js <built exe> <built installer> <output folder>
 // What's new comes from main/changes.json, so every version ends up in the app's change log.
-// Writes Gaming-Center.exe and latest.json, signed with the private key kept in %USERPROFILE%\.gaming-center (never share or upload that key).
+// Writes Gaming-Center.exe, Gaming-Center-Setup.exe and latest.json, signed with the private key kept in %USERPROFILE%\.gaming-center (never share or upload that key).
 const fs = require('fs'),
   path = require('path'),
   crypto = require('crypto'),
   os = require('os');
 const pkg = require('../package.json');
-const [, , exe, out] = process.argv;
+const [, , exe, setup, out] = process.argv;
 const KEY = path.join(os.homedir(), '.gaming-center', 'update-key.pem');
 if (exe === 'make-key') {
   if (fs.existsSync(KEY)) {
@@ -51,17 +51,25 @@ if (log.version !== pkg.version || log.date !== today || !log.changes.length) {
   console.error(`Add version ${pkg.version} with today's date (${today}) to the top of main/changes.json first, then build again.`);
   process.exit(1);
 }
-const b = fs.readFileSync(exe);
+const b = fs.readFileSync(exe),
+  i = fs.readFileSync(setup);
+const sha = x => crypto.createHash('sha256').update(x).digest('hex');
 const n = {
   version: pkg.version,
-  sha256: crypto.createHash('sha256').update(b).digest('hex'),
+  sha256: sha(b),
   size: b.length,
   notes: log.changes.join('\n').slice(0, 2000),
 };
 n.sig = crypto
   .sign(null, Buffer.from(JSON.stringify(['gaming-center-update', n.version, n.sha256, n.size, n.notes])), fs.readFileSync(KEY))
   .toString('base64');
+// Versions before 1.15.0 only know the part above.
+n.setup = { sha256: sha(i), size: i.length };
+n.setup.sig = crypto
+  .sign(null, Buffer.from(JSON.stringify(['gaming-center-setup', n.version, n.setup.sha256, n.setup.size])), fs.readFileSync(KEY))
+  .toString('base64');
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'Gaming-Center.exe'), b);
+fs.writeFileSync(path.join(out, 'Gaming-Center-Setup.exe'), i);
 fs.writeFileSync(path.join(out, 'latest.json'), JSON.stringify(n, null, 2));
 console.log(`version ${n.version} ready to post, ${(n.size / 1e6).toFixed(0)} MB`);
