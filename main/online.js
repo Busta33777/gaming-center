@@ -15,6 +15,7 @@ async function request(method, where, body, key) {
       method,
       redirect: 'error',
       headers: {
+        'x-rovex': pkg.version,
         ...(key ? { authorization: 'Bearer ' + key } : {}),
         ...(body ? { 'content-type': raw ? 'application/gzip' : 'application/json' } : {}),
       },

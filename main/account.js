@@ -51,12 +51,15 @@ function recall() {
 }
 
 // ---- where things stand ----
-// off (this copy has no online service), out, link (Steam or Epic still to do), sync (getting progress for the first time), in
+// off (this copy has no online service), out, mail (no email address yet), link (Steam or Epic still to do), sync (getting progress for the first time), in
 const attached = () => !!A && hooks.save().link?.acct === A.id;
 function state() {
   if (!ADDRESS) return 'off';
   if (!A) return 'out';
-  if ((!A.steam && !A.noSteam) || (!A.epic && !A.noEpic)) return 'link';
+  // Only once the service has said so, so nobody is stopped while they're offline.
+  if (A.email === '') return 'mail';
+  // A phone can't see which accounts there are, so it doesn't insist on linking them.
+  if (!hooks.phone && ((!A.steam && !A.noSteam) || (!A.epic && !A.noEpic))) return 'link';
   return attached() ? 'in' : 'sync';
 }
 const ready = () => ['in', 'off'].includes(state());
@@ -65,7 +68,7 @@ function current() {
   return {
     state: state(),
     ...now,
-    ...(A ? { name: A.name, since: A.since, pcs: A.pcs, steam: A.steam, epic: !!A.epic, noSteam: A.noSteam, noEpic: A.noEpic } : {}),
+    ...(A ? { name: A.name, since: A.since, pcs: A.pcs, email: A.email || '', news: !!A.news, steam: A.steam, epic: !!A.epic, noSteam: A.noSteam, noEpic: A.noEpic } : {}),
     proven: proof ? proof.name : '',
     // Progress on this PC that isn't in any account yet.
     loose: !S.link && S.xp > 0,
@@ -149,6 +152,8 @@ const facts = r => ({
   noEpic: r.noEpic,
   since: r.since,
   pcs: r.pcs,
+  email: r.email,
+  news: r.news === true,
   // A pretend service can't hand out the Creator tag in the real app.
   creator: r.creator === true && !(LOCAL && app.isPackaged),
 });
@@ -161,11 +166,15 @@ async function begin(r) {
   if (state() === 'sync') attach();
   else if (state() === 'in') touch(0);
 }
-async function create(name, pass) {
+// news: whether they ticked the box for monthly updates.
+async function create(name, pass, email, news) {
   const n = goodName(name),
     p = goodPass(n, pass),
+    mail = String(email || '').trim(),
     code = newCode();
-  await begin(await (await request('POST', '/account/new', { name: n, pass: await stretch(n, p), recover: codeHash(code) })).json());
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) throw new Error('Type your email address.');
+  const o = { name: n, pass: await stretch(n, p), recover: codeHash(code), email: mail, news: news === true };
+  await begin(await (await request('POST', '/account/new', o)).json());
   return shownCode(code);
 }
 async function enter(name, pass) {
@@ -212,6 +221,9 @@ async function password(old, pass) {
   tell();
   return shownCode(code);
 }
+async function setEmail(email, news) {
+  await took(await answer('POST', '/account/email', { email: String(email || '').trim(), news: news === true }));
+}
 async function out() {
   if (dirty()) await Promise.race([sync(), new Promise(r => setTimeout(r, 6000))]).catch(() => {});
   await ask('POST', '/account/out').catch(() => {});
@@ -230,8 +242,8 @@ async function erase(pass) {
 }
 
 // ---- linking ----
-async function link(o) {
-  const r = await answer('POST', '/account/link', o);
+const link = async o => took(await answer('POST', '/account/link', o));
+async function took(r) {
   A = { ...A, ...facts(r) };
   remember();
   await hooks.who();
@@ -449,9 +461,13 @@ const keyFor = async id => {
   return r.id === id ? r.key : null;
 };
 
+// Only the iPhone app asks for these: a key for the parts of the service that phones use, and the games of the linked Steam account.
+const phoneKey = async () => (await answer('POST', '/account/phone')).key;
+const games = () => answer('GET', '/account/steam');
+
 // hooks: save() the save object, use(save) replaces it, flush() writes it now, clean(data) checks what came from online, steam() and
 // epic() the accounts on this PC, who() after the person changed, here() what the sign-in page can say about this PC, out(),
-// steamKey(id, key), hasPicture(name), picture(name), keepPicture(name, data), changed(state), focus()
+// phone true in the iPhone app, steamKey(id, key), hasPicture(name), picture(name), keepPicture(name, data), changed(state), focus()
 function start(folder, h) {
   dir = folder;
   hooks = h;
@@ -499,6 +515,7 @@ module.exports = {
   prove,
   cancel,
   password,
+  setEmail,
   out,
   erase,
   linkSteam,
@@ -509,6 +526,8 @@ module.exports = {
   steam,
   mine,
   keyFor,
+  phoneKey,
+  games,
   name: () => A?.name || '',
   creator: () => A?.creator === true,
 };

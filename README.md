@@ -102,12 +102,15 @@ It never asks for your Steam or Epic password, or the one for any other game ser
 
 ### What your account keeps online
 
-- Your username, when the account was made, and when it was last used. There's no email address.
+- Your username, when the account was made, and when it was last used.
+- Your email address, and whether you ticked the box for monthly updates. The box starts empty, and you can change both in Settings under Account. Accounts from before 1.18.0 are asked for an address the next time Rovex opens.
 - Your password as a salted hash. Your PC scrambles it first, in a way that's slow on purpose, so the password itself is never sent. Your recovery code works the same way.
 - Which Steam account you linked. You prove it's yours on Steam's own page in your browser, and the app never sees your Steam password.
 - A scrambled version of your Epic account number, to recognize the same account on another PC. The app gets it from the Epic Games Launcher's files and never asks you to sign in to Epic.
 - One copy of your progress: XP, gems, cards, badges, your profile with your own pictures, notes, ratings, collections, settings, the names and playtime of games from other services, and console games you typed in. If you linked Xbox, it also has your gamertag, Xbox account number and Xbox games. Only PCs signed in to your account can get it.
 - A scrambled version of the internet address that tries to sign in, for two days at most, to stop password guessing.
+
+The person who runs Rovex can see a list of accounts: username, email address, when the account was made and last used, which Steam account is linked and whether Epic is, how many PCs and phones are signed in, and the level of people who share their profile. That's used to keep the service running, to send updates to people who asked for them, and to ban accounts that misuse it. A ban keeps the username, Steam account and email address on a list, so deleting the account doesn't undo it. Passwords and recovery codes can't be seen, because the service doesn't have them.
 
 If you forget your password, your recovery code or your linked Steam account gets you back in. Deleting your account in Settings deletes all of this right away. It's also deleted after two years without use. The code is in [`main/account.js`](main/account.js), [`main/merge.js`](main/merge.js) and [`server/account.js`](server/account.js).
 

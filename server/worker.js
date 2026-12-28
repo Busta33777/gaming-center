@@ -1,12 +1,13 @@
 // The small online service behind Rovex accounts (account.js), "visit a friend" and the phone app. Here it keeps one shared
 // profile per person and, only for people who connected a phone, one private copy of their library that nobody but their own phone
-// can open. No email addresses and no visitor logs. It runs on Cloudflare Workers with a D1 database (see schema.sql).
+// can open. No visitor logs. admin.js is for the person who runs it. It runs on Cloudflare Workers with a D1 database (see schema.sql).
 //
 // Which Steam account somebody has comes from Steam's own sign-in page. After it, the browser is sent back to the Rovex that is running on
 // that same PC, which swaps a one-time code for a key. Only a hash of each key is kept here.
 import friends from '../main/friends.js';
 import cards from '../main/card.js';
-import { account, tidy } from './account.js';
+import { account, tidy, isBanned } from './account.js';
+import { admin, problem } from './admin.js';
 import { HEAD, json, no, size, sha, secret, body } from './common.js';
 
 const STEAM = 'https://steamcommunity.com/openid/login';
@@ -31,12 +32,12 @@ const page = (title, text, status = 200) =>
 // ---- signing in ----
 const steamUrl = env => (/^http:\/\/127\.0\.0\.1:\d+\//.test(env.TEST_STEAM || '') ? env.TEST_STEAM : STEAM); // only this PC can stand in for Steam
 function asked(q) {
-  const port = +q.get('port'),
+  // The iPhone app has no port to come back to. Its own sign-in window gets the answer instead.
+  const port = q.get('port') === 'app' ? 'app' : +q.get('port'),
     state = q.get('state') || '',
     want = q.get('want') || '';
-  return Number.isInteger(port) && port > 1023 && port < 65536 && /^[0-9a-f]{32,64}$/.test(state) && /^[0-9a-f]{64}$/.test(want)
-    ? { port, state, want }
-    : null;
+  const known = port === 'app' || (Number.isInteger(port) && port > 1023 && port < 65536);
+  return known && /^[0-9a-f]{32,64}$/.test(state) && /^[0-9a-f]{64}$/.test(want) ? { port, state, want } : null;
 }
 const backUrl = (origin, a) => `${origin}/back?port=${a.port}&state=${a.state}&want=${a.want}`;
 function login(url, env) {
@@ -91,11 +92,9 @@ async function back(url, env) {
   await env.DB.prepare('INSERT INTO codes (hash, id, want, at) VALUES (?, ?, ?, ?)')
     .bind(await sha(code), id, a.want, Date.now())
     .run();
-  // Always back to this same PC, so a sign-in link sent by somebody else can't hand them the key.
-  return new Response(null, {
-    status: 302,
-    headers: { ...HEAD, location: `http://127.0.0.1:${a.port}/done?code=${code}&state=${a.state}` },
-  });
+  // Always back to this same PC or phone, so a sign-in link sent by somebody else can't hand them the key.
+  const home = a.port === 'app' ? 'rovex://steam' : `http://127.0.0.1:${a.port}/done`;
+  return new Response(null, { status: 302, headers: { ...HEAD, location: `${home}?code=${code}&state=${a.state}` } });
 }
 async function token(req, env) {
   const b = await body(req, 2000);
@@ -104,6 +103,7 @@ async function token(req, env) {
     .bind(await sha(b.code))
     .first();
   if (!row || Date.now() - row.at > CODE_LIFE || row.want !== (await sha(b.proof))) return no(403, 'That sign-in has run out. Try again.');
+  if (await isBanned(env, { steam: row.id })) return no(403, 'This account is banned from Rovex.');
   const key = secret(),
     now = Date.now();
   await env.DB.batch([
@@ -346,6 +346,7 @@ async function route(req, env) {
   if (at === 'GET /back') return back(url, env);
   if (at === 'POST /token') return token(req, env);
   if (/^\/account(\/|$)/.test(url.pathname)) return account(req, env, url, at);
+  if (url.pathname.startsWith('/admin/')) return admin(req, env, at);
   if (
     url.pathname.startsWith('/phone/') &&
     !['POST /phone/code', 'PUT /phone/data', 'GET /phone/edits', 'DELETE /phone/edits'].includes(at)
@@ -375,13 +376,14 @@ export default {
       return await route(req, env);
     } catch (e) {
       console.error(e.message);
+      await problem(env, `${req.method} ${new URL(req.url).pathname}`, e);
       return no(500, 'Something went wrong.');
     }
   },
   // Once a day: old sign-in leftovers, and long unused profiles and accounts go.
   async scheduled(event, env) {
     const now = Date.now();
-    await env.DB.batch([
+    const jobs = [
       env.DB.prepare('DELETE FROM codes WHERE at < ?').bind(now - CODE_LIFE),
       env.DB.prepare('DELETE FROM nonces WHERE at < ?').bind(now - 2 * CODE_LIFE),
       env.DB.prepare('DELETE FROM people WHERE at < ?').bind(now - KEEP),
@@ -394,6 +396,13 @@ export default {
         'DELETE FROM phonedata WHERE at < ? OR (id NOT IN (SELECT id FROM phonekeys) AND id NOT IN (SELECT id FROM pairs))',
       ).bind(now - KEEP),
       ...tidy(env, now),
-    ]);
+      env.DB.prepare("INSERT OR REPLACE INTO facts (k, at) VALUES ('cleanup', ?)").bind(now),
+    ];
+    try {
+      await env.DB.batch(jobs);
+    } catch (e) {
+      await problem(env, 'Daily cleanup', e);
+      throw e;
+    }
   },
 };

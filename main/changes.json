@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.18.0",
+    "date": "2026-12-28",
+    "changes": [
+      "Accounts need an email address now. You add it when you sign up, or the next time you open Rovex if you already have an account. Your username and progress stay the same",
+      "You can get monthly updates about Rovex by email. They’re off unless you tick the box, and you can change that in Settings under Account",
+      "The person who runs Rovex can see a list of accounts and can ban one. The read-me on GitHub says exactly what they can see. Your password isn’t part of it"
+    ]
+  },
+  {
     "version": "1.17.0",
     "date": "2026-12-28",
     "changes": [

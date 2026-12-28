@@ -18,6 +18,10 @@ const field = (id, label, extra = '', hint = '') =>
   `<label class="gf" for="${id}"><span>${label}</span><input id="${id}" name="${id}" spellcheck="false" autocapitalize="off" ${extra}>${hint ? `<small>${hint}</small>` : ''}</label>`;
 const secret = (id, label, auto, extra = PASS, hint = '') =>
   `<label class="gf" for="${id}"><span>${label}</span><span class="gp"><input id="${id}" name="${id}" type="password" autocomplete="${auto}" ${extra}><button type="button" class="lnk" data-gate="show" data-for="${id}" aria-label="Show ${label.toLowerCase()}">Show</button></span>${hint ? `<small>${hint}</small>` : ''}</label>`;
+const mail = (value = '') =>
+  field('gmail', 'Email', `type="email" maxlength="254" autocomplete="email" required value="${esc(value)}"`, 'Only the person who runs Rovex can see it');
+const news = on =>
+  `<label class="gcheck"><input type="checkbox" id="gnews" ${on ? 'checked' : ''}><span>Email me monthly updates about Rovex</span></label>`;
 const problem = () => {
   const e = err || A.error;
   return e ? `<p class="fr-note" role="alert">${esc(e)}</p>` : '';
@@ -32,11 +36,13 @@ const waiting = `<div class="gwait"><p><b>Finish in your browser.</b> Steam’s 
 const views = {
   new: () => `${steps(1)}${head('Create your account', 'One account for all your PCs. Your level, cards, gems and profile come with it.')}
     ${A.loose ? `<p class="gkeep">${ic('cards')}<span>Your progress is still here: <b>level ${n0(A.here.level)}</b> and <b>${plural(A.here.cards, 'card')}</b>. It goes into your new account.</span></p>` : ''}
-    ${problem()}<form data-form="new">${field('gname', 'Username', 'maxlength="20" autocomplete="username" required autofocus', '3 to 20 letters, numbers, dashes or underscores')}${secret('gpass', 'Password', 'new-password', PASS, 'At least 8 characters')}${secret('gpass2', 'Password again', 'new-password')}${submit('Create account')}</form>
+    ${problem()}<form data-form="new">${field('gname', 'Username', 'maxlength="20" autocomplete="username" required autofocus', '3 to 20 letters, numbers, dashes or underscores')}${mail()}${secret('gpass', 'Password', 'new-password', PASS, 'At least 8 characters')}${secret('gpass2', 'Password again', 'new-password')}${news(false)}${submit('Create account')}</form>
     <p class="gswap">Already made one on another PC? ${link('in', 'Sign in')}</p>`,
   in: () => `${steps(1)}${head('Sign in', 'Use your Rovex username and password.')}
     ${problem()}<form data-form="in">${field('gname', 'Username', 'maxlength="20" autocomplete="username" required autofocus')}${secret('gpass', 'Password', 'current-password', 'maxlength="200" required')}${submit('Sign in')}</form>
     <p class="gswap">${link('forgot', 'Forgot your password?')}</p><p class="gswap">New here? ${link('new', 'Create an account')}</p>`,
+  mail: () =>
+    `${head('Add your email', 'Every Rovex account needs an email address now. It’s still the same account, with your level, cards, gems and profile.')}${problem()}<form data-form="mail">${mail()}${news(false)}${submit('Continue')}</form>${other()}`,
   forgot: () =>
     A.wait
       ? head('Prove it’s you', 'Sign in on Steam’s own page with the Steam account you linked.') + waiting
@@ -70,11 +76,12 @@ const other = () => `<p class="gswap">Signed in as <b>${esc(A.name)}</b>. ${link
 
 function which() {
   if (code) return 'saved';
+  if (A.state === 'mail') return 'mail';
   if (A.state === 'link') return !A.steam && !A.noSteam ? 'steam' : 'epic';
   if (A.state === 'sync') return 'sync';
   return mode || (A.loose ? 'new' : 'in');
 }
-const open = () => !!code || ['out', 'link', 'sync'].includes(A.state);
+const open = () => !!code || ['out', 'mail', 'link', 'sync'].includes(A.state);
 // Keeps what is typed when the same page is drawn again.
 function draw() {
   const g = $('#gate');
@@ -125,12 +132,13 @@ function twice() {
 const forms = {
   new: () => {
     const [name, pass] = [val('gname').trim(), twice()];
-    return gc.call('accountNew', name, pass).then(c => {
+    return gc.call('accountNew', name, pass, val('gmail'), $('#gnews').checked).then(c => {
       code = c;
       codeName = name;
     });
   },
   in: () => gc.call('accountIn', val('gname'), val('gpass')),
+  mail: () => gc.call('accountEmail', val('gmail'), $('#gnews').checked),
   reset: () => {
     const [name, c, pass] = [A.proven || val('gname').trim(), val('gcode'), twice()];
     return gc.call('accountReset', name, c, pass).then(x => {
@@ -200,6 +208,7 @@ export function section() {
       : 'Checking.';
   return `<section class="panel" id="acsec"><div class="rh"><h2>Account</h2><button class="btn" data-act="acsync">${ic('refresh')}Sync now</button></div>
     <div class="lk"><span class="gr">Signed in as <b>${esc(A.name)}</b>${A.pcs > 1 ? ` on ${plural(A.pcs, 'PC')}` : ''}</span><button class="lnk" data-act="acout">Sign out</button></div>
+    <div class="lk"><span class="gr">Email: <b class="sel-t">${esc(A.email)}</b>. Monthly updates are ${A.news ? 'on' : 'off'}</span><button class="lnk" data-act="acemail">Change</button></div>
     ${line('steam', 'Steam', A.steam, A.noSteam, D.steam.own || !A.here.steam)}${line('epic', 'Epic', A.epic, A.noEpic, D.epic.own || !A.here.epic)}
     ${A.wait ? '<p class="mut">Finish in your browser. <button class="lnk" data-act="accancel">Cancel</button></p>' : ''}${A.error ? `<p class="fr-note">${esc(A.error)}</p>` : ''}
     <p class="mut" role="status">${when} Sign in with the same username on another PC to get the same level, cards, gems and profile there.</p>
@@ -249,6 +258,18 @@ export const actions = {
         const pass = twice();
         if (pass === val('dold')) throw new Error('That is already your password.');
         show(await gc.call('accountPass', val('dold'), pass));
+      },
+    );
+  },
+  acemail() {
+    dialog(
+      'Change your email',
+      'Untick the box to stop the monthly updates.',
+      mail(A.email) + news(A.news),
+      'Save',
+      async () => {
+        await gc.call('accountEmail', val('gmail'), $('#gnews').checked);
+        hooks.close();
       },
     );
   },
