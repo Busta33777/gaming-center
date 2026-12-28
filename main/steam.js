@@ -268,6 +268,10 @@ function artFor(steam, id, c) {
     logo: list(l.logo, img('library_logo')),
     head: list(l.head, hdr && `${CDN}${id}/${hdr}`, `${CDN}${id}/header.jpg`),
     icon: list(l.icon),
+    // The icon of the game's own program, which is much sharper.
+    mark: list(
+      /^[0-9a-f]{40}$/.test(c?.clienticon) && `https://shared.steamstatic.com/community_assets/images/apps/${id}/${c.clienticon}.ico`,
+    ),
   };
 }
 

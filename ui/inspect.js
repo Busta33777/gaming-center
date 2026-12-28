@@ -36,13 +36,23 @@ function facts(c) {
   return `<dl>${fact('Rarity', art.rarities[r])}${fact('Finish', foil ? 'Foil' : 'Regular')}${n ? fact('Copies', copies) : ''}${fact('Worth', `${n0(XP[r] * (foil ? 3 : 1))} XP`)}</dl>${foil ? '<p>About 1 in 25 cards is a foil, and foils give three times the XP.</p>' : ''}`;
 }
 
+// Scenes from the game are small on the page. Up close, the big picture takes over as soon as it is there.
+function sharpen(e) {
+  e.loading = 'eager';
+  const src = e.getAttribute('src'),
+    big = src.replace(/\.600x338\.jpg$/, '.1920x1080.jpg').replace(/&w=600$/, '&w=1600');
+  if (big === src) return;
+  const i = new Image();
+  i.onload = () => (e.src = big);
+  i.src = big;
+}
 function show(i) {
   at = (i + cards.length) % cards.length;
   const c = cards[at],
     copy = c.cloneNode(true);
   for (const a of ['role', 'tabindex', 'data-act', 'aria-label']) copy.removeAttribute(a);
   copy.querySelectorAll('.cc,.cn').forEach(e => e.remove());
-  copy.querySelectorAll('img').forEach(e => (e.loading = 'eager'));
+  copy.querySelectorAll('img').forEach(sharpen);
   copy.insertAdjacentHTML('beforeend', '<i class="gl"></i>');
   $('.ins-turn').classList.remove('over');
   $('.ins-front').replaceChildren(copy);

@@ -54,6 +54,11 @@ function build({ save, library, sum, name, owner, version, friends, latest, pict
         const u = (g.art[a] || []).filter(image).slice(0, 2);
         if (u.length) art[a] = u;
       }
+      // Only for games that show them, because the whole library goes to the phone.
+      const shots = save.cards[g.key] || save.foils[g.key] ? (g.art.shots || []).filter(image) : [],
+        mark = save.badges[g.key] ? [...(g.art.mark || []), ...(g.art.icon || [])].filter(image).slice(0, 2) : [];
+      if (shots.length) art.shots = shots;
+      if (mark.length) art.mark = mark;
       return {
         key: g.key,
         name: str(g.name, 160),

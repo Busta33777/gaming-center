@@ -86,13 +86,15 @@ async function search(want, find, name) {
   }
   return hit;
 }
-async function steam(want, load) {
-  const hit = await search(
+const steamHit = (want, load) =>
+  search(
     want,
     async q =>
       ((await load(`https://store.steampowered.com/api/storesearch/?l=english&cc=US&term=${q}`)).items || []).filter(i => i.type === 'app'),
     i => i.name,
   );
+async function steam(want, load) {
+  const hit = await steamHit(want, load);
   if (!hit) return null;
   const q = { ids: [{ appid: +hit.x.id }], context: { language: 'english', country_code: 'US' }, data_request: { include_assets: true } };
   const d = await load('https://api.steampowered.com/IStoreBrowseService/GetItems/v1?input_json=' + encodeURIComponent(JSON.stringify(q)));
@@ -111,10 +113,10 @@ async function steam(want, load) {
     }),
   };
 }
-async function microsoft(want, load) {
+function microsoftHit(want, load) {
   const store = 'https://displaycatalog.mp.microsoft.com/v7.0/',
     us = 'market=US&languages=en-US';
-  const hit = await search(
+  return search(
     want,
     async q => {
       const r = await load(`${store}productFamilies/autosuggest?${us}&productFamilyNames=Games&query=${q}`);
@@ -132,6 +134,9 @@ async function microsoft(want, load) {
     },
     p => p.ProductTitle,
   );
+}
+async function microsoft(want, load) {
+  const hit = await microsoftHit(want, load);
   if (!hit) return null;
   const at = (w, ...kinds) => {
     const i = kinds.map(k => (hit.x.Images || []).find(x => x.ImagePurpose === k)).find(Boolean);
@@ -195,7 +200,7 @@ async function answer(ask, u) {
 
 // Gives the pictures it found. down says that nobody answered at all. sure is false if a store didn't answer, so it is worth asking again later.
 async function look(name, ask = fetch) {
-  const want = ALSO[same(name)] || plain(name),
+  const want = official(name),
     load = u => answer(ask, u);
   let art = {},
     fit = 9,
@@ -218,4 +223,14 @@ async function look(name, ask = fetch) {
   return { art, sure, down: failed === 3 };
 }
 
-module.exports = { look, fits, spellings, same };
+// For the trading cards, see scenes.js.
+const official = name => ALSO[same(name)] || plain(name);
+const steamId = async (name, load) => +(await steamHit(official(name), load))?.x.id || null;
+const microsoftShots = async (name, load) =>
+  ((await microsoftHit(official(name), load))?.x.Images || [])
+    .filter(i => i.ImagePurpose === 'Screenshot' && i.Width > i.Height)
+    // The same picture is often there once for the Xbox and once for the PC.
+    .filter((i, n, l) => !i.UnscaledImageSHA256Hash || l.findIndex(x => x.UnscaledImageSHA256Hash === i.UnscaledImageSHA256Hash) === n)
+    .map(i => `${String(i.Uri).replace(/^(?:https?:)?\/\//, 'https://')}?q=85&w=600`);
+
+module.exports = { look, fits, spellings, same, answer, steamId, microsoftShots };

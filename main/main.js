@@ -33,6 +33,7 @@ const phone = require('./phone');
 const chat = require('./chat');
 const ingame = require('./ingame');
 const cards = require('./card');
+const scenes = require('./scenes');
 const { isCreator } = require('./creator');
 const P = require('./progress');
 const update = require('./update');
@@ -150,6 +151,7 @@ async function refresh() {
   seatXbox();
   shelve();
   findArt();
+  findScenes();
   loadJoined(account.name() ? account.steam() : st.account);
   if (st.unknown.length && !resolving) {
     resolving = true;
@@ -183,8 +185,54 @@ function shelve() {
   const more = others.games(S);
   if (!mine) for (const g of more) if (!S.known[g.key] && !S.titles[g.key]) g.guest = true;
   lib.games = [...main, ...consoles.shelve(S, main, more)];
+  dress();
   lib.services = others.services();
   if (ready) P.raise(S, lib.games, mine ? { friends: friendCount(), rare: ach.rare() + consoles.rare(S) } : {});
+}
+// The pictures on the trading cards.
+const SCENES = path.join(DATA, 'scenes.json');
+let shots = null,
+  posting = false,
+  postMore = false, // games were added in the meantime
+  postAgain = null,
+  postWait = 60;
+function dress() {
+  shots = shots || scenes.clean(readJson(SCENES));
+  for (const g of lib.games) {
+    const x = shots[g.key];
+    if (x) g.art = { ...g.art, shots: x.s, ...(!g.art.mark?.length && !g.art.icon?.length && x.i ? { mark: [x.i] } : {}) };
+  }
+}
+function findScenes() {
+  if (account.state() !== 'in') return;
+  if (posting) {
+    postMore = true;
+    return;
+  }
+  posting = true;
+  postMore = false;
+  clearTimeout(postAgain);
+  const show = () => {
+    writeJson(SCENES, shots);
+    dress();
+    share.touch();
+    phone.touch();
+    push('library', view());
+  };
+  scenes
+    .find(lib.games, shots, show)
+    .then(r => {
+      writeJson(SCENES, shots);
+      postWait = r.again ? Math.min(3600, postWait * 2) : 60;
+      if (r.again) postAgain = setTimeout(findScenes, postWait * 1000);
+      if (r.more) postMore = true;
+      if (r.changed) show();
+    })
+    .catch(() => {})
+    .finally(() => {
+      posting = false;
+      if (postMore) findScenes();
+    });
 }
 let drawing = false,
   drawAgain = null,
@@ -535,7 +583,10 @@ const accountHooks = {
     push('acct', s);
     // Somebody just signed in, so their games may still need pictures.
     const now = account.state() === 'in';
-    if (now && !wasIn) findArt();
+    if (now && !wasIn) {
+      findArt();
+      findScenes();
+    }
     wasIn = now;
   },
   focus: () => show(),
@@ -707,6 +758,7 @@ function changedConsole() {
   change(() => null);
   push('library', { ...view(), newPacks: Math.max(0, sum().totalPacks - old), from: 'Xbox' });
   findArt();
+  findScenes();
 }
 
 // ---- opening things outside the app ----
@@ -982,6 +1034,7 @@ function changedOwn(k) {
   shelve();
   push('library', view());
   findArt();
+  findScenes();
   return k;
 }
 

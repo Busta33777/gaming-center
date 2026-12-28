@@ -23,7 +23,7 @@ import {
   badgeRow,
   badgeSteps,
   rankName,
-  gameBadge,
+  setBadge as badgeOf,
   BADGE_GROUPS,
   avatarOf,
   styledName,
@@ -1608,8 +1608,7 @@ const BFILTER = [
   ['not', 'Locked'],
 ];
 let bshow = 'all';
-const setBadge = (g, s) =>
-  gameBadge(pic([...(s < 70 ? g.art.icon : g.art.hero), ...g.art.head, ...g.art.cap]), S.badges[g.key], s, hue(g.name));
+const setBadge = (g, s) => badgeOf(g, S.badges[g.key], s);
 const badgeLine = b =>
   !b.tier ? 'Locked' : b.single || ['service', 'creator'].includes(b.id) ? rankName(b) : `${rankName(b)}, level ${b.tier}`;
 function accountBadges() {

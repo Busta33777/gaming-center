@@ -57,11 +57,11 @@ You add your Xbox and PlayStation games by hand. Sony has no official way for ot
 
 **What it connects to**
 
-- Steam: game names and pictures, and your public profile, friends list, status and achievements. Games from other services and consoles are looked up in its store by name, to find their cover, banner and icon
+- Steam: game names and pictures, and your public profile, friends list, status and achievements. Games from other services, Epic and consoles are looked up in its store by name, to find their cover, banner, icon and the screenshots on their trading cards
 - The web page in the in-game overlay: only the pages you open there. Searches go to Google. Pages can't use your camera, microphone or location, and can't download files
 - Steam Chat: only when you open it. It is Steam's own web page shown in a panel, so what you type goes straight to Steam
 - Epic: the list of free games and game pictures
-- Microsoft's store and Wikipedia: only the name of a game from another service or a console that Steam's store has no full set of pictures for, and the pictures themselves
+- Microsoft's store and Wikipedia: only the name of a game from another service or a console that Steam's store doesn't have or has no full set of pictures for, and the pictures themselves
 - Your Microsoft and Xbox account: only if you link your Xbox account, to read your games, playtime, achievements and game pictures. You can also take the app's access away in your Microsoft account
 - GitHub: to check for updates and download them when you click Update
 - Gaming Center's own online service: for your account, visiting friends and your phone, as described below

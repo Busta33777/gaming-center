@@ -246,7 +246,6 @@ export function levelMark(l, s = 44) {
   return `<svg class="lm" width="${s}" height="${s}" viewBox="0 0 100 100" role="img" aria-label="Level ${l}">${sides ? `<polygon points="${poly}" ${paint} stroke-linejoin="round"/>` : `<circle cx="50" cy="50" r="44" ${paint}/>`}<text x="50" y="${sides === 3 ? 66 : 51}" text-anchor="middle" dominant-baseline="central" font-size="${[0, 42, 38, 31, 25][txt.length]}" font-weight="750" fill="#fff">${txt}</text></svg>`;
 }
 export const badgeMark = (b, s = 64) => badge(b, s);
-export { gameBadge };
 export const rankName = b => RANKS[rankOf(b)];
 export const badgeNote = b =>
   b.id === 'service'
@@ -304,18 +303,30 @@ export const lookClass = p => ['lay-' + p.layout, 'pan-' + p.panel, 'nsz-' + p.n
 export const faceSize = (p, s) => Math.round(s * ({ small: 0.72, large: 1.3 }[p.avatarSize] || 1) * (p.layout === 'compact' ? 0.65 : 1));
 export const styledName = (p, tag = 'span') => `<${tag} class="pn ns-${esc(p.nameStyle)}" data-t="${esc(p.name)}">${esc(p.name)}</${tag}>`;
 export const bar = (v, m) => `<div class="bar"><i style="width:${m ? Math.min(100, (v / m) * 100) : 100}%"></i></div>`;
-// o.attr: extra HTML attributes, for the PC app where a card can be opened up close.
+// A game's crafted badge: its own icon in the middle, in front of the same colors. Games without an icon use their cover.
+export function setBadge(g, level, s) {
+  const l = [...(g.art.mark || []), ...(g.art.icon || []), ...g.art.cap, ...g.art.head];
+  return gameBadge(pic(l, 'gbb') + pic(l, 'gbi'), level, s, hue(g.name));
+}
+// Every card of a set has its own picture. The first five are scenes from the game, and the last one is its key art with the logo.
+// Games without enough scenes use their banner and cover once each, then a drawing around their icon.
+function face(g, slot) {
+  const a = g.art,
+    shots = a.shots || [];
+  if (slot === 5) {
+    // Without a separate logo, the cover has the title on it and the right shape for a card.
+    const named = a.logo.length > 0,
+      l = named ? [...a.hero, ...a.cap, ...a.head] : [...a.cap, ...a.hero, ...a.head];
+    if (l.length) return pic(l, 'ck') + (named && a.hero.length ? pic(a.logo, 'cl') : '');
+  } else if (shots[slot]) return pic([shots[slot], ...a.hero, ...a.head]);
+  const spare = [a.head, a.hero.length ? a.cap : []].filter(l => l.length)[slot - Math.min(5, shots.length)];
+  // These have a title on them, so they are shown whole.
+  if (spare && slot < 5) return pic(spare, 'cb') + pic(spare, 'ch');
+  const mark = [...(a.mark || []), ...(a.icon || []), ...a.logo, ...a.cap];
+  return mark.length ? pic(mark, 'ce') : `<b class="cw">${esc(g.name)}</b>`;
+}
+// o.attr: extra HTML attributes, for cards that can be opened up close.
 export function cardOf(g, slot, o = {}) {
   const r = [0, 0, 1, 1, 2, 3][slot];
-  const wide = [...g.art.hero, ...g.art.head, ...g.art.cap],
-    tall = [...g.art.cap, ...g.art.hero];
-  const [list, pos] = [
-    [[...g.art.head, ...wide], '50% 50%'],
-    [wide, '18% 40%'],
-    [wide, '50% 30%'],
-    [wide, '84% 40%'],
-    [tall, '50% 20%'],
-    [tall, '50% 50%'],
-  ][slot];
-  return `<div class="card r${r} ${o.foil ? 'foil' : ''} ${o.off ? 'off' : ''}" style="--h:${hue(g.name)};--n:${slot}" data-r="${r}" ${o.attr || ''}><div class="ca">${pic(list, '', `object-position:${pos}`)}${o.foil ? '<i class="fl"></i><i class="fs"></i>' : ''}</div><div class="cf"><b>${art.cardNames[slot]}</b><small>${esc(g.name)}</small></div><span class="cr">${o.foil ? 'Foil ' : ''}${art.rarities[r]}</span>${o.count > 1 ? `<span class="cc">×${n0(o.count)}</span>` : ''}${o.fresh ? '<span class="cn">New</span>' : ''}</div>`;
+  return `<div class="card r${r} ${r > 1 ? 'full' : ''} ${o.foil ? 'foil' : ''} ${o.off ? 'off' : ''}" style="--h:${hue(g.name)};--n:${slot}" data-r="${r}" ${o.attr || ''}><div class="ca cs${slot}">${face(g, slot)}${o.foil ? '<i class="fl"></i><i class="fs"></i>' : ''}</div><div class="cf"><span class="ct"><b>${art.cardNames[slot]}</b>${o.count > 1 ? `<span class="cc">×${n0(o.count)}</span>` : ''}</span><small>${esc(g.name)}</small></div><span class="cr">${o.foil ? 'Foil ' : ''}${art.rarities[r]}</span>${o.fresh ? '<span class="cn">New</span>' : ''}</div>`;
 }

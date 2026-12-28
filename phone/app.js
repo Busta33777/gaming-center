@@ -26,7 +26,7 @@ import {
   badgeRow,
   badgeSteps,
   rankName,
-  gameBadge,
+  setBadge,
   BADGE_GROUPS,
   avatarOf,
   styledName,
@@ -505,7 +505,7 @@ const shows = {
     return l.length
       ? box(
           'Crafted badges',
-          `<div class="brow">${l.map(g => `<span title="${esc(g.name)}">${gameBadge(pic([...g.art.head, ...g.art.hero, ...g.art.cap]), c.crafted[g.key], 66, hue(g.name))}</span>`).join('')}</div>`,
+          `<div class="brow">${l.map(g => `<span title="${esc(g.name)}">${setBadge(g, c.crafted[g.key], 66)}</span>`).join('')}</div>`,
         )
       : '';
   },

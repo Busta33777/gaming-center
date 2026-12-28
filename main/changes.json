@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.14.1",
+    "date": "2026-12-27",
+    "changes": [
+      "Every trading card has its own picture now: five real scenes from the game, and key art with the game’s logo on Final Form",
+      "Rare and epic cards show their picture on the whole card",
+      "Game badges show the game’s own icon in the middle instead of a cut-off piece of a banner",
+      "Games without enough pictures get drawn cards, each with a different pattern",
+      "Foil cards are a little less bright, so you can see the picture better",
+      "Fixed: the number of copies covered the rarity on small cards"
+    ]
+  },
+  {
     "version": "1.13.1",
     "date": "2026-12-27",
     "changes": [

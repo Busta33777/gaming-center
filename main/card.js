@@ -27,7 +27,7 @@ const SHOWS = ['favorite', 'stats', 'badges', 'cards', 'grid', 'recent', 'top', 
 const GAME_SHOWS = ['favorite', 'stats', 'cards', 'grid', 'recent', 'top', 'achievements', 'crafted'];
 const { INFO, badge, service, creator: creatorBadge } = require('./badges');
 const BADGES = Object.keys(INFO).length;
-const ART = ['cap', 'hero', 'logo', 'head'];
+const ART = ['cap', 'hero', 'logo', 'head', 'mark'];
 
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const arr = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
@@ -125,6 +125,7 @@ function build({ save, library, sum, name, owner, version, games }) {
     out.grid = (own.length ? own : mine.filter(g => save.meta[g.key]?.fav).map(g => g.key)).filter(k => G.has(k)).slice(0, 6);
     out.grid.forEach(k => use.add(k));
   }
+  const carded = new Set();
   if (on('cards')) {
     out.cards = [];
     for (const [from, foil] of [
@@ -133,7 +134,7 @@ function build({ save, library, sum, name, owner, version, games }) {
     ])
       for (const [k, a] of Object.entries(from)) if (G.has(k)) a.forEach((n, i) => n && out.cards.push({ k, i, n, foil }));
     out.cards = out.cards.sort((a, b) => worth(b.i, b.foil) - worth(a.i, a.foil) || G.get(b.k).minutes - G.get(a.k).minutes).slice(0, 5);
-    out.cards.forEach(c => use.add(c.k));
+    out.cards.forEach(c => use.add(c.k) && carded.add(c.k));
   }
   if (on('crafted')) {
     out.crafted = Object.entries(save.badges)
@@ -150,6 +151,9 @@ function build({ save, library, sum, name, owner, version, games }) {
       const u = (g.art[a] || []).find(image);
       if (u) art[a] = u;
     }
+    // The pictures of its cards, and only where cards are shown.
+    const shots = carded.has(k) ? (g.art.shots || []).filter(image) : [];
+    if (shots.length) art.shots = shots;
     return {
       key: k,
       name: str(g.name, 120),
@@ -179,6 +183,7 @@ function clean(raw, { creator = false, banned = () => false } = {}) {
       const art = { icon: [] },
         got = obj(g.ach);
       for (const a of ART) art[a] = [image(obj(g.art)[a])].filter(Boolean);
+      art.shots = arr(obj(g.art).shots, 5).filter(image);
       const total = int(got.total, 1e5);
       return {
         key: g.key,
