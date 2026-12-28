@@ -1397,15 +1397,265 @@ dd {
 .card.off {
   filter: grayscale(1) brightness(0.5);
 }
+/* A foil: rainbow light in the picture (.fl), small stars where the light falls (.fs), a rainbow edge, and a glint now and then.
+   --px and --py say where the light is; up close the mouse moves it. */
+.card.foil {
+  --spec: #ff5f8f, #ffb14a, #f4f36b, #5ff0a0, #52c8ff, #a67bff, #ff5f8f;
+  background: linear-gradient(120deg, var(--spec));
+}
+.fl,
+.fs {
+  position: absolute;
+  pointer-events: none;
+}
+.fl {
+  inset: -60%;
+  background: repeating-linear-gradient(115deg, #b8325c 0, #b8742a 5%, #a3a234 10%, #2f9e62 15%, #2c82b0 20%, #6a48b8 25%, #b8325c 30%);
+  mix-blend-mode: color-dodge;
+  opacity: 0.62;
+  animation: foil-drift 9s calc(var(--n) * -1.3s) ease-in-out infinite alternate;
+}
+/* Rare foils are cut in diamonds, epic ones in rays. */
+.r2 .fl {
+  background:
+    repeating-linear-gradient(65deg, #0000 0 3.2%, #fff3 3.3% 3.4%, #0000 3.5% 3.6%),
+    repeating-linear-gradient(-65deg, #0000 0 3.2%, #fff3 3.3% 3.4%, #0000 3.5% 3.6%),
+    repeating-linear-gradient(115deg, #b8325c 0, #b8742a 4%, #a3a234 8%, #2f9e62 12%, #2c82b0 16%, #6a48b8 20%, #b8325c 24%);
+}
+.r3 .fl {
+  background: repeating-conic-gradient(
+    from 0deg at 50% 46%,
+    #b8325c 0,
+    #b8742a 7deg,
+    #a3a234 14deg,
+    #2f9e62 21deg,
+    #2c82b0 28deg,
+    #6a48b8 35deg,
+    #b8325c 42deg
+  );
+  opacity: 0.5;
+  animation-name: foil-spin;
+  animation-duration: 14s;
+}
+@keyframes foil-drift {
+  from {
+    transform: translate(-13%, -7%);
+  }
+  to {
+    transform: translate(13%, 7%);
+  }
+}
+@keyframes foil-spin {
+  from {
+    transform: rotate(-26deg);
+  }
+  to {
+    transform: rotate(26deg);
+  }
+}
+.fs {
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90' fill='%23fff'%3E%3Cpath d='M20 9l1.8 9.200L31 20l-9.2 1.800L20 31l-1.8-9.200L9 20l9.2-1.800zM66 46l1.3 6.700L74 54l-6.7 1.300L66 62l-1.3-6.700L58 54l6.7-1.300zM40 70l.9 4.100L45 75l-4.1.9L40 80l-.9-4.100L35 75l4.1-.9z'/%3E%3Ccircle cx='52' cy='22' r='1.1'/%3E%3Ccircle cx='78' cy='14' r='.8'/%3E%3Ccircle cx='14' cy='54' r='1'/%3E%3Ccircle cx='70' cy='82' r='1.1'/%3E%3Ccircle cx='36' cy='46' r='.7'/%3E%3C/svg%3E")
+    0 0 / 42cqw;
+  mask: linear-gradient(115deg, #0000 32%, #000 50%, #0000 68%) 50% 0 / 300% 100%;
+  opacity: 0.85;
+  animation: foil-stars 6s calc(var(--n) * -0.9s) ease-in-out infinite alternate;
+}
+@keyframes foil-stars {
+  from {
+    mask-position: 78% 0;
+  }
+  to {
+    mask-position: 22% 0;
+  }
+}
 .foil::after {
   content: '';
   position: absolute;
-  inset: 0;
-  background: linear-gradient(115deg, transparent 20%, #ff6bd644 36%, #ffe96b55 46%, #6bffd655 56%, #6b9bff44 66%, transparent 82%);
-  background-size: 260% 100%;
-  mix-blend-mode: screen;
-  animation: foil 4.5s linear infinite;
+  inset: -10% auto -10% 0;
+  width: 42%;
+  background: linear-gradient(90deg, #0000, #ffffff4d 50%, #0000);
+  transform: translateX(-190%) skewX(-18deg);
+  pointer-events: none;
+  animation: foil-glint 7s calc(var(--n) * 0.35s) ease-in-out infinite;
 }
+@keyframes foil-glint {
+  0%,
+  62% {
+    transform: translateX(-190%) skewX(-18deg);
+  }
+  84%,
+  100% {
+    transform: translateX(340%) skewX(-18deg);
+  }
+}
+[data-act='card'] {
+  cursor: zoom-in;
+  transition: transform 0.18s ease-out;
+}
+[data-act='card']:hover {
+  transform: translateY(-4px);
+}
+.flip.up {
+  cursor: zoom-in;
+}
+
+/* one card up close */
+#inspect {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  background: #06090fee;
+  backdrop-filter: blur(18px);
+  overflow: hidden;
+  animation: ins-in 0.2s;
+}
+@keyframes ins-in {
+  from {
+    opacity: 0;
+  }
+}
+.ins-stage {
+  display: grid;
+  place-items: center;
+  perspective: 1500px;
+  min-height: 0;
+}
+.ins-card {
+  --px: 0.5;
+  --py: 0.45;
+  width: min(calc((100vh - 130px) * 5 / 7), 74%, 560px);
+  aspect-ratio: 5/7;
+  transform-style: preserve-3d;
+  cursor: pointer;
+}
+.ins-turn {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+.ins-turn.over {
+  transform: rotateY(180deg);
+}
+.ins-front,
+.ins-back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.ins-back {
+  --c: #8fa0b8;
+  transform: rotateY(180deg);
+  display: grid;
+  place-items: center;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 12px solid #cfe2f7;
+  background: repeating-linear-gradient(45deg, #ffffff0c 0 14px, transparent 14px 28px), linear-gradient(150deg, #123a72, #0a1a38);
+}
+#inspect .card {
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+}
+#inspect .ca {
+  inset: 12px 12px 24%;
+  border-radius: 12px 12px 0 0;
+}
+#inspect .cf {
+  inset: 76% 12px 12px;
+  border-radius: 0 0 12px 12px;
+  display: grid;
+  align-content: center;
+  padding: 0 6cqw;
+}
+#inspect .cf b {
+  font-size: 8cqw;
+}
+#inspect .cf small {
+  font-size: 4.4cqw;
+}
+#inspect .cr {
+  left: 26px;
+  top: 26px;
+  font-size: 15px;
+  padding: 4px 11px;
+  border-radius: 7px;
+}
+/* Here the light is where the mouse is. */
+#inspect .fl {
+  animation: none;
+  opacity: 0.6;
+  transform: translate(calc((var(--px) - 0.5) * 34%), calc((var(--py) - 0.5) * 22%));
+}
+#inspect .r3 .fl {
+  opacity: 0.45;
+  transform: rotate(calc((var(--px) - 0.5) * 70deg + (var(--py) - 0.5) * 40deg));
+}
+#inspect .fs {
+  animation: none;
+  background-size: 21cqw;
+  opacity: 0.75;
+  mask: radial-gradient(circle at calc(var(--px) * 100%) calc(var(--py) * 100%), #000 8%, #0000 52%);
+}
+#inspect .card::after {
+  display: none;
+}
+.gl {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at calc(var(--px) * 100%) calc(var(--py) * 100%), #ffffff66, #ffffff14 38%, #0004 85%);
+  mix-blend-mode: soft-light;
+}
+.foil .gl {
+  background: radial-gradient(circle at calc(var(--px) * 100%) calc(var(--py) * 100%), #ffffffb0, #ffffff20 34%, #0005 90%);
+  mix-blend-mode: overlay;
+}
+.ins-back svg,
+.ins-back img {
+  width: 220px;
+  height: 220px;
+}
+.ins-side {
+  align-self: center;
+  padding: 24px 30px 24px 0;
+}
+.ins-side h2 {
+  font-size: 28px;
+}
+.ins-game {
+  color: var(--mut);
+  font-size: 15px;
+}
+.ins-info p:not(.ins-game) {
+  color: var(--mut);
+  font-size: 13px;
+  margin-top: 14px;
+}
+.ins-side dl {
+  margin-top: 18px;
+  font-size: 14px;
+}
+.ins-side .acts {
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+.ins-go {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  color: var(--mut);
+}
+.ins-go .next .ic {
+  transform: scaleX(-1);
+}
+/* The names further down still use this one. */
 @keyframes foil {
   from {
     background-position: 130% 0;

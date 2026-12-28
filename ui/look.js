@@ -304,6 +304,7 @@ export const lookClass = p => ['lay-' + p.layout, 'pan-' + p.panel, 'nsz-' + p.n
 export const faceSize = (p, s) => Math.round(s * ({ small: 0.72, large: 1.3 }[p.avatarSize] || 1) * (p.layout === 'compact' ? 0.65 : 1));
 export const styledName = (p, tag = 'span') => `<${tag} class="pn ns-${esc(p.nameStyle)}" data-t="${esc(p.name)}">${esc(p.name)}</${tag}>`;
 export const bar = (v, m) => `<div class="bar"><i style="width:${m ? Math.min(100, (v / m) * 100) : 100}%"></i></div>`;
+// o.attr: extra HTML attributes, for the PC app where a card can be opened up close.
 export function cardOf(g, slot, o = {}) {
   const r = [0, 0, 1, 1, 2, 3][slot];
   const wide = [...g.art.hero, ...g.art.head, ...g.art.cap],
@@ -316,5 +317,5 @@ export function cardOf(g, slot, o = {}) {
     [tall, '50% 20%'],
     [tall, '50% 50%'],
   ][slot];
-  return `<div class="card r${r} ${o.foil ? 'foil' : ''} ${o.off ? 'off' : ''}" style="--h:${hue(g.name)}"><div class="ca">${pic(list, '', `object-position:${pos}`)}</div><div class="cf"><b>${art.cardNames[slot]}</b><small>${esc(g.name)}</small></div><span class="cr">${o.foil ? 'Foil ' : ''}${art.rarities[r]}</span>${o.count > 1 ? `<span class="cc">×${n0(o.count)}</span>` : ''}${o.fresh ? '<span class="cn">New</span>' : ''}</div>`;
+  return `<div class="card r${r} ${o.foil ? 'foil' : ''} ${o.off ? 'off' : ''}" style="--h:${hue(g.name)};--n:${slot}" data-r="${r}" ${o.attr || ''}><div class="ca">${pic(list, '', `object-position:${pos}`)}${o.foil ? '<i class="fl"></i><i class="fs"></i>' : ''}</div><div class="cf"><b>${art.cardNames[slot]}</b><small>${esc(g.name)}</small></div><span class="cr">${o.foil ? 'Foil ' : ''}${art.rarities[r]}</span>${o.count > 1 ? `<span class="cc">×${n0(o.count)}</span>` : ''}${o.fresh ? '<span class="cn">New</span>' : ''}</div>`;
 }

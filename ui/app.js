@@ -42,6 +42,7 @@ import {
   storesIn,
 } from './look.js';
 import * as gate from './gate.js';
+import { inspect, inspecting } from './inspect.js';
 import { TABS, editBody, picked, looked, lookAny, moved, shown } from './edit.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -132,7 +133,16 @@ const banner = g =>
   boxed(g)
     ? `${pic(g.art.cap, 'hbg blur')}<div class="hs"></div>${pic(g.art.cap, 'hbox')}`
     : `${pic([...g.art.hero, ...g.art.head], 'hbg')}<div class="hs"></div>`;
-const card = (k, slot, o) => (G[k] ? cardOf(G[k], slot, o) : '');
+// Every card can be looked at up close. In a pack the button around it does that, once it is turned over.
+const card = (k, slot, o = {}) =>
+  G[k]
+    ? cardOf(G[k], slot, {
+        ...o,
+        attr: o.dealt
+          ? ''
+          : `role="button" tabindex="0" data-act="card" data-n="${o.count || 0}" data-foils="${o.foils || 0}" aria-label="${esc(`Look closer: ${art.cardNames[slot]}, ${G[k].name}`)}"`,
+      })
+    : '';
 const cap = g => `<div class="cap" style="--h:${hue(g.name)}"><b>${esc(g.name)}</b>${pic([...g.art.cap, ...g.art.head])}</div>`;
 // A game without a picture gets its first letter.
 const quickPic = g => {
@@ -373,7 +383,7 @@ let SCH = { state: 'off', host: '' },
   chatOn = false,
   chatTo = null;
 const chatSize = new ResizeObserver(() => placeChat());
-const covered = () => !$('#overlay').hidden || !$('#palette').hidden || !!$('.menu');
+const covered = () => inspecting() || !$('#overlay').hidden || !$('#palette').hidden || !!$('.menu');
 function placeChat() {
   const e = $('#chatbox');
   if (route.p !== 'chat' || !e) return;
@@ -992,7 +1002,7 @@ const pages = {
       ${
         g.kind === 'game'
           ? `<section class="panel"><div class="rh"><h2>Trading cards</h2><span class="mut lvb">${lvl ? `Badge level ${lvl} of 5${setBadge(g, 74)}` : 'No badge yet'}</span></div>
-        <div class="cset">${[0, 1, 2, 3, 4, 5].map(i => card(g.key, i, { count: (c[i] || 0) + (f[i] || 0), foil: f[i] > 0, off: !((c[i] || 0) + (f[i] || 0)) })).join('')}</div>
+        <div class="cset">${[0, 1, 2, 3, 4, 5].map(i => card(g.key, i, { count: (c[i] || 0) + (f[i] || 0), foil: f[i] > 0, foils: f[i], off: !((c[i] || 0) + (f[i] || 0)) })).join('')}</div>
         <p class="mut">${[0, 1, 2, 3, 4, 5].filter(i => seen & (1 << i)).length} of 6 found. ${g.typed ? 'Hours you type in don’t give packs, but you can buy them and get them from daily drops.' : `Next pack after ${plural(next, 'more minute')} of play.`}</p>
         <div class="acts"><button class="btn pri" data-act="open" data-k="${esc(g.key)}" ${pk ? '' : 'disabled'}>${ic('pack')}${pk ? `Open a pack (${n0(pk)} ready)` : 'No packs ready'}</button>${pk > 1 ? `<button class="btn" data-act="openmany" data-k="${esc(g.key)}">Open all ${n0(pk)}</button>` : ''}<button class="btn" data-act="craft" data-k="${esc(g.key)}" ${sum.craftable.includes(g.key) ? '' : 'disabled'}>Craft badge</button><button class="btn" data-act="buy" data-k="${esc(g.key)}" ${sum.gems >= sum.packCost ? '' : 'disabled'}>${ic('gem')}Buy a pack for ${sum.packCost}</button></div></section>`
           : ''
@@ -1759,7 +1769,7 @@ async function openOne(k) {
   setTimeout(() => {
     const left = sum.packs[k] || 0;
     modal(
-      `<h2>${esc(g.name)}</h2><div class="deal">${c.map((x, i) => `<button class="flip r${x.rarity}" data-act="flip1" data-r="${x.rarity}" style="--i:${i}" aria-label="Reveal card ${i + 1}"><span class="fin"><span class="bk">${art.logo(64, 'bk')}</span><span class="fr">${card(k, x.slot, { foil: x.foil, fresh: x.fresh })}</span></span></button>`).join('')}</div><p class="xp">+${n0(r.result.xp)} XP</p><div class="acts mid"><button class="btn" data-act="flipall">Reveal all</button>${left ? `<button class="btn pri" data-act="open" data-k="${esc(k)}">Open another (${n0(left)} left)</button>` : ''}<button class="btn" data-act="close">Done</button></div>`,
+      `<h2>${esc(g.name)}</h2><div class="deal">${c.map((x, i) => `<button class="flip r${x.rarity}" data-act="flip1" data-r="${x.rarity}" style="--i:${i}" aria-label="Reveal card ${i + 1}"><span class="fin"><span class="bk">${art.logo(64, 'bk')}</span><span class="fr">${card(k, x.slot, { foil: x.foil, fresh: x.fresh, dealt: true })}</span></span></button>`).join('')}</div><p class="xp">+${n0(r.result.xp)} XP</p><div class="acts mid"><button class="btn" data-act="flipall">Reveal all</button>${left ? `<button class="btn pri" data-act="open" data-k="${esc(k)}">Open another (${n0(left)} left)</button>` : ''}<button class="btn" data-act="close">Done</button></div>`,
       'opening dealt',
     );
   }, wait);
@@ -2200,8 +2210,10 @@ const actions = {
     if (!e.classList.contains('up')) {
       e.classList.add('up');
       snd.flip(+d.r);
-    }
+      e.setAttribute('aria-label', 'Look closer');
+    } else inspect(e.querySelector('.card'), [...document.querySelectorAll('.flip.up .card')], set('motion'));
   },
+  card: (d, e) => inspect(e, [...e.parentElement.querySelectorAll('[data-act=card]')], set('motion')),
   flipall() {
     document.querySelectorAll('.flip:not(.up)').forEach((e, i) => setTimeout(() => actions.flip1(e.dataset, e), i * 180));
   },
@@ -2391,6 +2403,11 @@ document.addEventListener('click', e => {
     .then(() => actions[b.dataset.act]?.(b.dataset, b))
     .catch(fail);
   if (inMenu) inMenu.remove();
+});
+document.addEventListener('keydown', e => {
+  if (e.target.dataset?.act !== 'card' || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault();
+  e.target.click();
 });
 document.addEventListener('contextmenu', e => {
   const t = e.target.closest('[data-menu]');
