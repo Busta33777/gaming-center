@@ -144,8 +144,8 @@ An update is only installed if it has the right signature, so a changed or fake 
 | `ui/` | Everything you see: pages, styles, artwork and fonts |
 | `phone/` | The iPhone app |
 | `server/` | The small online service for accounts, shared profiles and the copy for your phone |
-| `tools/` | Scripts that sign a new version and put the phone app together |
-| `build/` | The app's icon and logo, and a small addition to the installer |
+| `tools/` | Scripts that sign a new version, make the installer's window and put the phone app together |
+| `build/` | The app's icon and logo, and the installer's window |
 | `screenshots/` | The pictures on this page |
 
 [`main/main.js`](main/main.js) ties it all together. Some other files worth opening:

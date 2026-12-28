@@ -3,3 +3,4 @@ dist/
 *.pem
 creator.json
 server/site/
+build/window.exe
