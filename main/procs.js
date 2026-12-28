@@ -1,29 +1,66 @@
 // Finds and force-closes a game's processes. Only ever touches programs that run from that game's own install folder.
 const fs = require('fs');
 const path = require('path');
-const { execFile } = require('child_process');
-
-const PS = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-const SCRIPT =
-  '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Property ProcessId,Name,ExecutablePath | ForEach-Object { "$($_.ProcessId)|$($_.Name)|$($_.ExecutablePath)" }';
+// Asks Windows itself, so no other program has to be started for this.
+let win = null;
+function api() {
+  if (win) return win;
+  const koffi = require('koffi'),
+    k = koffi.load('kernel32.dll'),
+    u = koffi.load('user32.dll');
+  return (win = {
+    snapshot: k.func('intptr_t __stdcall CreateToolhelp32Snapshot(uint32_t what, uint32_t pid)'),
+    first: k.func('int __stdcall Process32FirstW(intptr_t snapshot, void *entry)'),
+    next: k.func('int __stdcall Process32NextW(intptr_t snapshot, void *entry)'),
+    open: k.func('intptr_t __stdcall OpenProcess(uint32_t access, int inherit, uint32_t pid)'),
+    file: k.func('int __stdcall QueryFullProcessImageNameW(intptr_t process, uint32_t flags, void *name, void *size)'),
+    close: k.func('int __stdcall CloseHandle(intptr_t handle)'),
+    after: u.func('intptr_t __stdcall FindWindowExW(intptr_t parent, intptr_t after, void *type, void *title)'),
+    visible: u.func('int __stdcall IsWindowVisible(intptr_t window)'),
+    related: u.func('intptr_t __stdcall GetWindow(intptr_t window, uint32_t how)'),
+    owner: u.func('uint32_t __stdcall GetWindowThreadProcessId(intptr_t window, void *pid)'),
+  });
+}
+const ENTRY = 568, // the size of Windows' PROCESSENTRY32W, with the process id at 8 and the program's name at 44
+  LONGEST = 32768;
 // Helpers that say nothing about whether the game itself is running, or whose names many programs share.
 const HELPER = /crash|report|unins|setup|install|redist|prereq|dxweb|dotnet|^(launcher|update|updater|helper|service|start)\.exe$/i;
 
-function list() {
-  return new Promise((res, rej) =>
-    execFile(PS, ['-NoProfile', '-NonInteractive', '-Command', SCRIPT], { windowsHide: true, timeout: 15000, maxBuffer: 4e6 }, (e, out) => {
-      if (e) return rej(new Error('Could not read the list of running programs.'));
-      res(
-        out
-          .split(/\r?\n/)
-          .map(l => /^(\d+)\|([^|]*)\|(.*)$/.exec(l))
-          .filter(Boolean)
-          .map(m => ({ pid: +m[1], name: m[2], path: m[3] || null })),
-      );
-    }),
-  );
+const fileBuf = Buffer.alloc(LONGEST * 2),
+  sizeBuf = Buffer.alloc(4);
+// Null when Windows keeps it hidden, as it does for some protected games.
+function fileOf(w, pid) {
+  const p = w.open(0x1000, 0, pid); // may only ask for simple facts about the program
+  if (!p) return null;
+  try {
+    sizeBuf.writeUInt32LE(LONGEST);
+    return w.file(p, 0, fileBuf, sizeBuf) ? fileBuf.toString('utf16le', 0, sizeBuf.readUInt32LE() * 2) : null;
+  } finally {
+    w.close(p);
+  }
 }
-
+async function list() {
+  const out = [];
+  try {
+    const w = api(),
+      e = Buffer.alloc(ENTRY),
+      s = w.snapshot(2, 0);
+    if (s === -1) throw new Error('no list');
+    try {
+      e.writeUInt32LE(ENTRY);
+      for (let more = w.first(s, e); more; more = w.next(s, e)) {
+        const pid = e.readUInt32LE(8);
+        out.push({ pid, name: e.toString('utf16le', 44, 564).split('\0')[0], path: fileOf(w, pid) });
+      }
+    } finally {
+      w.close(s);
+    }
+  } catch {
+    /* reported below */
+  }
+  if (!out.length) throw new Error('Could not read the list of running programs.');
+  return out;
+}
 // A folder specific enough to be one game: never a drive, a whole library or a Windows folder.
 const SHARED =
   /^(common|steamapps|epic games|program files( \(x86\))?|programdata|users|windows|games?|gog games|riot games|ea games|origin games|xboxgames|ubisoft|ubisoft game launcher|rockstar games|amazon games|library|battle\.net)$/i;
@@ -102,21 +139,19 @@ async function running(games) {
 async function hasWindow(g) {
   const pids = (await find(await list(), g)).map(p => p.pid);
   if (!pids.length) return null;
-  return new Promise(res =>
-    execFile(
-      PS,
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        `@(Get-Process -Id ${pids.join(',')} -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }).Count`,
-      ],
-      { windowsHide: true, timeout: 15000 },
-      (e, o) => res(e ? null : +o.trim() > 0),
-    ),
-  );
+  try {
+    const w = api(),
+      pid = Buffer.alloc(4);
+    let h = 0;
+    for (let i = 0; i < 20000 && (h = w.after(0, h, null, null)); i++) {
+      if (!w.visible(h) || w.related(h, 4)) continue; // 4: the window it belongs to, so small pop-ups don't count
+      if (w.owner(h, pid) && pids.includes(pid.readUInt32LE())) return true;
+    }
+    return false;
+  } catch {
+    return null;
+  }
 }
-
 async function stop(g) {
   if (!g.exe && !places(g).length) throw new Error('This game’s folder could not be found, so nothing was closed.');
   let closed = 0,

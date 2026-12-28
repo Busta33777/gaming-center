@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.16.2",
+    "date": "2026-12-28",
+    "changes": [
+      "Gaming Center no longer uses Windows PowerShell in the background to see which games are running. It asks Windows directly, which is also much quicker"
+    ]
+  },
+  {
     "version": "1.16.1",
     "date": "2026-12-28",
     "changes": [

@@ -68,7 +68,7 @@ All the code is on this page, so you can read it or build the app yourself. Belo
 - Whether the overlay's keys (such as Shift and Tab) are held down. It checks those keys and no others, and only while a game is running. That code is in [`main/keys.js`](main/keys.js). It asks Windows through [Koffi](https://github.com/Koromix/koffi) (MIT license), the only add-on in the app.
 - If you link an Xbox account: your gamertag, the games you've played, and their playtime and achievements, straight from Xbox. This is built in but not switched on yet.
 
-It runs two tools that come with Windows. `reg.exe` looks up which launchers and games are installed, who is signed in to Steam, and how fast your keyboard repeats held keys. PowerShell checks which game is running and closes it when you press Stop. The commands are in [`main/steam.js`](main/steam.js), [`main/others.js`](main/others.js) and [`main/procs.js`](main/procs.js).
+It runs `reg.exe`, a tool that comes with Windows, to look up which launchers and games are installed, who is signed in to Steam, and how fast your keyboard repeats held keys. To see which game is running, and to close it when you press Stop, it asks Windows directly. The code is in [`main/steam.js`](main/steam.js), [`main/others.js`](main/others.js) and [`main/procs.js`](main/procs.js).
 
 Steam and Epic share your playtime with the app, and Xbox will once linking is switched on. For everything else, Gaming Center counts the time itself by looking for running programs in that game's folder.
 
