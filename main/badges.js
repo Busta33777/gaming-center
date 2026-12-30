@@ -58,7 +58,7 @@ const LEVELED = [
 
   ['dealer', 'cards', 'Card Shark', 'cards found', [3, 50, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000]],
   ['binder', 'cards', 'Full Binder', 'games with cards', [1, 5, 10, 25, 50, 100, 150, 250, 400, 600]],
-  ['sets', 'cards', 'Set Builder', 'full card sets found', [1, 3, 5, 10, 25, 50, 75, 100, 200, 300]],
+  ['sets', 'cards', 'Set Builder', 'regular card sets found', [1, 3, 5, 10, 25, 50, 75, 100, 200, 300]],
   ['shiny', 'cards', 'Foil Finder', 'foil cards held at once', PULLS],
   ['epicpull', 'cards', 'Epic Pull', 'Epic cards held at once', PULLS],
   ['master', 'cards', 'Master Crafter', 'game badges at level 5', [1, 3, 5, 10, 20, 35, 50, 75, 100, 200]],
@@ -87,7 +87,7 @@ const SINGLES = [
   ['stone', 5, 'No Stone Unturned', 'Get 100% in a game with 100 achievements.'],
   ['showoff', 1, 'Show Off', 'Give your profile a tagline, a bio and a favorite game.', true],
   ['jackpot', 4, 'Jackpot', 'Pull a foil Epic card.', true],
-  ['glitter', 5, 'All That Glitters', 'Hold all six foil cards of one game.', true],
+  ['glitter', 5, 'All That Glitters', 'Hold all five foil cards of one game.', true],
   ['legend', 6, 'Living Legend', 'Get 10 other badges to Legendary or better.', true],
 ];
 const INFO = {
@@ -125,6 +125,7 @@ const creator = () => ({ id: 'creator', ...INFO.creator, tier: 1, rank: 6 });
 // ---- counting ----
 const sum = (l, f) => l.reduce((a, x) => a + f(x), 0);
 const PLAYED = 30; // minutes
+const FULL = [0, 1, 2, 4, 5]; // the five cards of a set, see SET in progress.js
 const typed = g => !!g.typed;
 // These can simply be added up, so what was typed in comes on top of the most there ever was.
 const ADDS = ['collector', 'veteran', 'explorer', 'perfection', 'regular', 'devoted', 'beyond', 'trophies', 'halfway'];
@@ -194,7 +195,7 @@ function fromSave(s) {
     dealer: s.totals.cards,
     daily: s.totals.daily || 0,
     binder: Object.values(s.seen).filter(Boolean).length,
-    sets: Object.values(s.seen).filter(x => x === 63).length,
+    sets: Object.values(s.seen).filter(x => FULL.every(i => x & (1 << i))).length,
     shiny: sum(foils, l => sum(l, n => n)),
     epicpull: sum([...Object.values(s.cards), ...foils], l => l[5] || 0),
     master: Object.values(s.badges).filter(n => n >= 5).length,
@@ -206,7 +207,7 @@ function fromSave(s) {
     favorites: meta.filter(m => m.fav).length,
     showoff: +!!(p.tagline && p.bio && p.favGame),
     jackpot: +foils.some(l => l[5]),
-    glitter: +foils.some(l => l.length === 6 && l.every(Boolean)),
+    glitter: +foils.some(l => FULL.every(i => l[i])),
   };
 }
 // Remembers the most this person has ever had (s.peak). Without it a badge could be lost by crafting cards or removing a game, and the

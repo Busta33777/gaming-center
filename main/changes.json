@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.19.0",
+    "date": "2026-12-30",
+    "changes": [
+      "Every game has five regular cards now, plus a separate set of five foil cards",
+      "Foils are rarer: about 1 in 50 cards instead of 1 in 25. You won’t get the same foil twice until you have all five of a game’s set",
+      "A full foil set earns a foil badge for that game and 1,000 XP, and you keep the cards",
+      "A regular badge takes five cards instead of six, and foils aren’t used up for it any more",
+      "The old sixth card, Critical Hit, isn’t in packs any more. The ones you have count as spare cards, so you can recycle them for gems"
+    ]
+  },
+  {
     "version": "1.18.0",
     "date": "2026-12-28",
     "changes": [
@@ -93,7 +104,9 @@
   {
     "version": "1.11.2",
     "date": "2026-12-26",
-    "changes": ["Years of Service badges keep their extra gems, so another year never looks plainer than the one before"]
+    "changes": [
+      "Years of Service badges keep their extra gems, so another year never looks plainer than the one before"
+    ]
   },
   {
     "version": "1.11.1",

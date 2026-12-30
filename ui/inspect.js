@@ -18,9 +18,9 @@ let down = new Map(),
   pinch = null;
 
 export const inspecting = () => !!box;
-// What makes a drawn card open up close (cardOf's o.attr). o.count: copies, o.foils: how many of them are foil
+// What makes a drawn card open up close (cardOf's o.attr). o.count: copies
 export const opens = (g, slot, o) =>
-  `role="button" tabindex="0" data-act="card" data-n="${o.count || 0}" data-foils="${o.foils || 0}" aria-label="${esc(`Look closer: ${art.cardNames[slot]}, ${g.name}`)}"`;
+  `role="button" tabindex="0" data-act="card" data-n="${o.count || 0}" aria-label="${esc(`Look closer: ${art.cardNames[slot]}, ${g.name}`)}"`;
 
 const $ = s => box.querySelector(s);
 const fact = (t, v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;
@@ -28,12 +28,11 @@ const fact = (t, v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;
 function facts(c) {
   const d = c.dataset,
     n = +d.n || 0,
-    foils = +d.foils || 0,
     r = +d.r,
     foil = c.classList.contains('foil');
-  if (c.classList.contains('off')) return '<p>You don’t have this card right now. Open this game’s booster packs to find it.</p>';
-  const copies = foils && foils < n ? `${n0(n)}, ${n0(foils)} of them foil` : n0(n);
-  return `<dl>${fact('Rarity', art.rarities[r])}${fact('Finish', foil ? 'Foil' : 'Regular')}${n ? fact('Copies', copies) : ''}${fact('Worth', `${n0(XP[r] * (foil ? 3 : 1))} XP`)}</dl>${foil ? '<p>About 1 in 25 cards is a foil, and foils give three times the XP.</p>' : ''}`;
+  if (c.classList.contains('off'))
+    return `<p>You don’t have this card right now. Open this game’s booster packs to find it.${foil ? ' About 1 in 50 cards is a foil.' : ''}</p>`;
+  return `<dl>${fact('Rarity', art.rarities[r])}${fact('Finish', foil ? 'Foil' : 'Regular')}${n ? fact('Copies', n0(n)) : ''}${fact('Worth', `${n0(XP[r] * (foil ? 3 : 1))} XP`)}</dl>${foil ? '<p>About 1 in 50 cards is a foil, and foils give three times the XP.</p>' : ''}`;
 }
 
 // Scenes from the game are small on the page. Up close, the big picture takes over as soon as it is there.

@@ -374,8 +374,8 @@ function allowed(p) {
   return rest;
 }
 function publicState() {
-  const { cards, foils, seen, badges, totals, profile, meta, collections, settings, xbox: linked } = S;
-  return { cards, foils, seen, badges, totals, profile: allowed(profile), meta, collections, settings, xbox: linked };
+  const { cards, foils, seen, badges, foilSets, totals, profile, meta, collections, settings, xbox: linked } = S;
+  return { cards, foils, seen, badges, foilSets, totals, profile: allowed(profile), meta, collections, settings, xbox: linked };
 }
 // Every change to progress goes through here, so level rewards are always paid exactly once.
 function change(fn) {

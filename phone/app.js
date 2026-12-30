@@ -420,6 +420,7 @@ const mine = () => ({
   cards: D.cards,
   foils: D.foils,
   crafted: D.crafted,
+  foilSets: D.foilSets || {},
   totals: D.totals,
   owner: D.owner,
   stats: { games: games().length, minutes: games().reduce((a, g) => a + g.minutes, 0) },
@@ -434,7 +435,7 @@ const allCards = c =>
         c.G[k]
           ? a
               .map((n, i) => ({ k, i, n, foil: src === 'foils', v: [5, 5, 10, 10, 25, 100][i] * (src === 'foils' ? 3 : 1) }))
-              .filter(x => x.n)
+              .filter(x => x.n && art.cardSet.includes(x.i))
           : [],
       ),
     )
@@ -502,14 +503,19 @@ const shows = {
       g => `${g.ach.got} of ${g.ach.total}`,
     ),
   crafted(c) {
-    const l = Object.values(c.G)
-      .filter(g => g.kind === 'game' && c.crafted[g.key])
-      .sort((a, b) => c.crafted[b.key] - c.crafted[a.key])
+    const l = [
+      ...Object.keys(c.foilSets).map(k => [c.G[k], 0, true]),
+      ...Object.entries(c.crafted)
+        .filter(([, v]) => v)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => [c.G[k], v]),
+    ]
+      .filter(([g]) => g)
       .slice(0, 8);
     return l.length
       ? box(
           'Crafted badges',
-          `<div class="brow">${l.map(g => `<span title="${esc(g.name)}">${setBadge(g, c.crafted[g.key], 66)}</span>`).join('')}</div>`,
+          `<div class="brow">${l.map(([g, n, foil]) => `<span title="${esc(g.name)}${foil ? ', foil set' : ''}">${setBadge(g, n, 66, foil)}</span>`).join('')}</div>`,
         )
       : '';
   },
@@ -541,8 +547,7 @@ function person(c) {
 const open = {}; // hidden achievements the player asked to see
 function achRows(g) {
   const from = g.xbox ? 'Xbox' : 'Steam';
-  if (g.typed)
-    return `<p class="mut">${g.ach ? '' : `No ${prize(g).toLowerCase()} yet. `}You can change this in Rovex on your PC.</p>`;
+  if (g.typed) return `<p class="mut">${g.ach ? '' : `No ${prize(g).toLowerCase()} yet. `}You can change this in Rovex on your PC.</p>`;
   if (g.store !== 'steam' && !g.xbox) return '<p class="mut">This service doesn’t share achievements with other apps.</p>';
   if (!g.ach) return `<p class="mut">This game has no achievements on ${from}, or your PC hasn’t checked it yet.</p>`;
   if (!A) {
@@ -710,13 +715,26 @@ const pages = {
     const g = G[k];
     if (!g) return ['', '<p class="mnone">That game isn’t in your library any more.</p>'];
     const playing = F.list.filter(f => f.state === 'game' && f.game.toLowerCase() === g.name.toLowerCase()),
-      set = [0, 1, 2, 3, 4, 5].map(i => ({ i, n: (D.cards[k]?.[i] || 0) + (D.foils[k]?.[i] || 0), foils: D.foils[k]?.[i] || 0 })),
+      sets = [
+        ['Cards', D.cards[k], false],
+        ['Foil set', D.foils[k], true],
+      ].map(([t, l, foil]) => {
+        const has = art.cardSet.filter(i => l?.[i]).length;
+        // The foil set is there as soon as there are any cards, so people know what else there is to find.
+        return D.cards[k] || D.foils[k]
+          ? box(
+              `${t} <em>${has} of 5</em>`,
+              `<div class="mcards">${art.cardSet.map(i => card(g, i, { foil, count: l?.[i], off: !l?.[i] })).join('')}</div>`,
+            )
+          : '';
+      }),
       facts = [
         g.installed && ['On your PC', `Installed${g.size ? `, ${size(g.size)}` : ''}`],
         g.status && ['Your status', STATUS[g.status]],
         g.rating && ['Your rating', `<span aria-label="${g.rating} of 5">${'★'.repeat(g.rating)}${'☆'.repeat(5 - g.rating)}</span>`],
         D.sum.packs[k] && ['Booster packs', `${n0(D.sum.packs[k])} to open on your PC`],
         D.crafted[k] && ['Crafted badge', `Level ${D.crafted[k]} of 5`],
+        D.foilSets?.[k] && ['Foil badge', 'Earned'],
       ].filter(Boolean);
     return [
       g.name,
@@ -725,7 +743,7 @@ const pages = {
       ${playing.length ? box('Friends playing now', `<div class="mlist">${playing.map(friendRow).join('')}</div>`) : ''}
       ${facts.length ? box('', `<dl class="mfacts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`) : ''}
       ${g.notes ? box('Your notes', `<p class="bio">${esc(g.notes)}</p>`) : ''}
-      ${set.some(x => x.n) ? box(`Cards <em>${set.filter(x => x.n).length} of 6</em>`, `<div class="mcards">${set.map(x => card(g, x.i, { foil: x.foils > 0, foils: x.foils, count: x.n, off: !x.n })).join('')}</div>`) : ''}
+      ${sets.join('')}
       ${box(`${prize(g)}${g.ach ? ` <em>${n0(g.ach.got)} of ${n0(g.ach.total)}</em>` : ''}`, `${g.ach ? bar(g.ach.got, g.ach.total) : ''}<div id="agl">${achRows(g)}</div>`)}
       ${g.store === 'steam' ? `<a class="btn mout" href="https://store.steampowered.com/app/${esc(g.key.split(':')[1])}" target="_blank" rel="noopener">${ic('shop')}Steam store page</a>` : ''}`,
     ];
@@ -749,6 +767,7 @@ const pages = {
           cards: s.cards,
           foils: s.foils,
           crafted: s.badges,
+          foilSets: s.foilSets || {},
           totals: s.totals,
           stats: v.c.stats,
           owner: v.c.creator,

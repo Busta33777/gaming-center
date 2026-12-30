@@ -867,8 +867,7 @@ const pages = {
     if (v?.data) return visitHtml(route.id, v.data);
     const steam = `<div class="acts mid"><button class="btn" data-act="nav" data-p="friends">Back to friends</button>${f ? `<button class="btn" data-act="sfriend" data-id="${esc(f.id)}" data-w="profile">Open Steam profile</button>` : ''}</div>`;
     if (SH.state === 'none') return empty(n, LINKED, steam);
-    if (SH.state === 'off')
-      return empty('Visiting isn’t ready yet', 'This copy of Rovex isn’t connected to the profile service.', steam);
+    if (SH.state === 'off') return empty('Visiting isn’t ready yet', 'This copy of Rovex isn’t connected to the profile service.', steam);
     if (v?.error)
       return empty(
         'Couldn’t load this profile',
@@ -1001,9 +1000,10 @@ const pages = {
       ${
         g.kind === 'game'
           ? `<section class="panel"><div class="rh"><h2>Trading cards</h2><span class="mut lvb">${lvl ? `Badge level ${lvl} of 5${setBadge(g, 74)}` : 'No badge yet'}</span></div>
-        <div class="cset">${[0, 1, 2, 3, 4, 5].map(i => card(g.key, i, { count: (c[i] || 0) + (f[i] || 0), foil: f[i] > 0, foils: f[i], off: !((c[i] || 0) + (f[i] || 0)) })).join('')}</div>
-        <p class="mut">${[0, 1, 2, 3, 4, 5].filter(i => seen & (1 << i)).length} of 6 found. ${g.typed ? 'Hours you type in don’t give packs, but you can buy them and get them from daily drops.' : `Next pack after ${plural(next, 'more minute')} of play.`}</p>
-        <div class="acts"><button class="btn pri" data-act="open" data-k="${esc(g.key)}" ${pk ? '' : 'disabled'}>${ic('pack')}${pk ? `Open a pack (${n0(pk)} ready)` : 'No packs ready'}</button>${pk > 1 ? `<button class="btn" data-act="openmany" data-k="${esc(g.key)}">Open all ${n0(pk)}</button>` : ''}<button class="btn" data-act="craft" data-k="${esc(g.key)}" ${sum.craftable.includes(g.key) ? '' : 'disabled'}>Craft badge</button><button class="btn" data-act="buy" data-k="${esc(g.key)}" ${sum.gems >= sum.packCost ? '' : 'disabled'}>${ic('gem')}Buy a pack for ${sum.packCost}</button></div></section>`
+        <div class="cset">${art.cardSet.map(i => card(g.key, i, { count: c[i], off: !c[i] })).join('')}</div>
+        <p class="mut">${art.cardSet.filter(i => seen & (1 << i)).length} of 5 found. ${g.typed ? 'Hours you type in don’t give packs, but you can buy them and get them from daily drops.' : `Next pack after ${plural(next, 'more minute')} of play.`}</p>
+        <div class="acts"><button class="btn pri" data-act="open" data-k="${esc(g.key)}" ${pk ? '' : 'disabled'}>${ic('pack')}${pk ? `Open a pack (${n0(pk)} ready)` : 'No packs ready'}</button>${pk > 1 ? `<button class="btn" data-act="openmany" data-k="${esc(g.key)}">Open all ${n0(pk)}</button>` : ''}<button class="btn" data-act="craft" data-k="${esc(g.key)}" ${lvl < 5 && art.cardSet.every(i => c[i]) ? '' : 'disabled'}>Craft badge</button><button class="btn" data-act="buy" data-k="${esc(g.key)}" ${sum.gems >= sum.packCost ? '' : 'disabled'}>${ic('gem')}Buy a pack for ${sum.packCost}</button></div></section>
+        ${foilSet(g, f)}`
           : ''
       }
       ${gameAch(g)}
@@ -1019,7 +1019,7 @@ const pages = {
       .filter(g => sum.packs[g.key])
       .sort((a, b) => sum.packs[b.key] - sum.packs[a.key]);
     return `<div class="ph"><h1>Booster packs</h1></div>
-    <section class="panel split"><div><h2>${sum.totalPacks ? `${n0(sum.totalPacks)} packs waiting` : 'All caught up'}</h2><p class="mut">Every game pays out from its total playtime: one pack at 30 minutes, then another for each hour after that. Hours you type in for console games don’t count for this. Each pack holds three cards, and every card is XP.</p></div>
+    <section class="panel split"><div><h2>${sum.totalPacks ? `${n0(sum.totalPacks)} packs waiting` : 'All caught up'}</h2><p class="mut">Every game pays out from its total playtime: one pack at 30 minutes, then another for each hour after that. Hours you type in for console games don’t count for this. Each pack holds three cards, and every card is XP. About 1 in 50 is a foil, which goes into the game’s foil set.</p></div>
       <div class="acts"><button class="btn pri big" data-act="openall" ${sum.totalPacks ? '' : 'disabled'}>Open everything</button><button class="btn" data-act="daily" ${sum.dailyReady ? '' : 'disabled'}>${ic('gift')}${sum.dailyReady ? 'Claim daily drop' : 'Daily drop claimed'}</button></div></section>
     <section class="panel split"><div><h2>${ic('gem')} ${n0(sum.gems)} gems</h2><p class="mut">${sum.extras.cards ? `You have ${plural(sum.extras.cards, 'spare card')} worth ${n0(sum.extras.gems)} gems. Cards you still need for badges are never touched.` : 'Spare cards turn into gems. Gems buy packs for any game, from that game’s page.'}</p></div><div class="acts"><button class="btn" data-act="recycle" ${sum.extras.cards ? '' : 'disabled'}>Recycle spares</button></div></section>
     <div class="packs">${l
@@ -1033,11 +1033,13 @@ const pages = {
   cards() {
     const t = route.t || 'games';
     const keys = Object.keys(S.seen).filter(k => G[k]);
-    const bits = k => [0, 1, 2, 3, 4, 5].filter(i => S.seen[k] & (1 << i)).length;
+    const bits = k => art.cardSet.filter(i => S.seen[k] & (1 << i)).length,
+      shiny = k => art.cardSet.filter(i => S.foils[k]?.[i]).length;
     const l = keys.sort(
       (a, b) =>
         sum.craftable.includes(b) - sum.craftable.includes(a) ||
         (S.badges[b] || 0) - (S.badges[a] || 0) ||
+        shiny(b) - shiny(a) ||
         bits(b) - bits(a) ||
         G[b].minutes - G[a].minutes,
     );
@@ -1050,9 +1052,8 @@ const pages = {
               .slice(0, 150)
               .map(k => {
                 const g = G[k],
-                  c = S.cards[k] || [],
-                  f = S.foils[k] || [];
-                return `<button class="panel sett ${sum.craftable.includes(k) ? 'ready' : ''}" data-act="game" data-k="${esc(k)}"><span class="stc">${pic([...g.art.head, ...g.art.hero])}</span><b>${esc(g.name)}</b><span class="pips">${[0, 1, 2, 3, 4, 5].map(i => `<i class="r${[0, 0, 1, 1, 2, 3][i]} ${(c[i] || 0) + (f[i] || 0) ? 'has' : S.seen[k] & (1 << i) ? 'was' : ''}"></i>`).join('')}</span><small>${sum.craftable.includes(k) ? 'Ready to craft' : `${bits(k)} of 6 found`}</small>${S.badges[k] ? setBadge(g, 58) : ''}</button>`;
+                  c = S.cards[k] || [];
+                return `<button class="panel sett ${sum.craftable.includes(k) ? 'ready' : ''}" data-act="game" data-k="${esc(k)}"><span class="stc">${pic([...g.art.head, ...g.art.hero])}</span><b>${esc(g.name)}</b><span class="pips">${art.cardSet.map(i => `<i class="r${[0, 0, 1, 1, 2, 3][i]} ${c[i] ? 'has' : S.seen[k] & (1 << i) ? 'was' : ''}"></i>`).join('')}</span><small>${sum.craftable.includes(k) ? 'Ready to craft' : `${bits(k)} of 5${shiny(k) ? `, ${plural(shiny(k), 'foil')}` : ' found'}`}</small>${S.badges[k] || S.foilSets[k] ? setBadge(g, 58, !!S.foilSets[k]) : ''}</button>`;
               })
               .join('')}</div>`
           : empty(
@@ -1435,13 +1436,23 @@ const after = {
 
 // ---- profile showcases ----
 const sc = (t, b, c = '') => `<section class="glass sc ${c}"><h2>${t}</h2>${b}</section>`;
+// The foils of a game are a set of their own.
+function foilSet(g, f) {
+  const got = art.cardSet.filter(i => f[i]).length,
+    ready = sum.foilReady.includes(g.key);
+  return `<section class="panel fset"><div class="rh"><h2>Foil set</h2><span class="mut lvb">${S.foilSets[g.key] ? `Foil badge earned${setBadge(g, 74, true)}` : `${got} of 5 found`}</span></div>
+        <div class="cset">${art.cardSet.map(i => card(g.key, i, { count: f[i], foil: true, off: !f[i] })).join('')}</div>
+        <p class="mut">Foils come from the same packs, about 1 in every 50 cards. You won’t get the same foil twice until you have all five. ${S.foilSets[g.key] ? 'You have the foil badge, and the foils are yours to keep.' : 'A full set earns the foil badge and 1,000 XP, and you keep the cards.'}</p>
+        ${ready ? `<div class="acts"><button class="btn pri" data-act="craft" data-k="${esc(g.key)}">Get the foil badge</button></div>` : ''}</section>`;
+}
 const allCards = () => {
   const o = [];
   for (const src of ['foils', 'cards'])
     for (const [k, a] of Object.entries(S[src]))
       if (G[k])
         a.forEach((n, i) => {
-          if (n) o.push({ k, i, foil: src === 'foils', n, v: [5, 5, 10, 10, 25, 100][i] * (src === 'foils' ? 3 : 1) });
+          if (n && art.cardSet.includes(i))
+            o.push({ k, i, foil: src === 'foils', n, v: [5, 5, 10, 10, 25, 100][i] * (src === 'foils' ? 3 : 1) });
         });
   return o.sort((a, b) => b.v - a.v || G[b.k].minutes - G[a.k].minutes);
 };
@@ -1531,15 +1542,19 @@ const show = {
     );
   },
   crafted() {
-    const l = Object.entries(S.badges)
-      .filter(([k, v]) => v && G[k])
-      .sort((a, b) => b[1] - a[1])
+    const l = [
+      ...Object.keys(S.foilSets).map(k => [k, 0, true]),
+      ...Object.entries(S.badges)
+        .filter(([, v]) => v)
+        .sort((a, b) => b[1] - a[1]),
+    ]
+      .filter(([k]) => G[k])
       .slice(0, 5);
     return sc(
       'Crafted badges',
       l.length
-        ? `<div class="brow">${l.map(([k, n]) => `<span data-tip="${esc(`${G[k].name}: level ${n}`)}">${setBadge(G[k], 96)}</span>`).join('')}</div>`
-        : '<p class="mut">Complete a six-card set to craft one.</p>',
+        ? `<div class="brow">${l.map(([k, n, foil]) => `<span data-tip="${esc(`${G[k].name}: ${foil ? 'foil set' : `level ${n}`}`)}">${setBadge(G[k], 96, foil)}</span>`).join('')}</div>`
+        : '<p class="mut">Complete a set of five cards to craft one.</p>',
     );
   },
 };
@@ -1615,7 +1630,7 @@ const BFILTER = [
   ['not', 'Locked'],
 ];
 let bshow = 'all';
-const setBadge = (g, s) => badgeOf(g, S.badges[g.key], s);
+const setBadge = (g, s, foil) => badgeOf(g, S.badges[g.key], s, foil);
 const badgeLine = b =>
   !b.tier ? 'Locked' : b.single || ['service', 'creator'].includes(b.id) ? rankName(b) : `${rankName(b)}, level ${b.tier}`;
 function accountBadges() {
@@ -2179,9 +2194,9 @@ const actions = {
     once(async () => {
       const r = await mutate('craft', d.k);
       $('#overlay').hidden = true;
-      const top = r.result.done.sort((a, b) => b.level - a.level).find(x => G[x.key]);
+      const top = r.result.done.sort((a, b) => b.foil - a.foil || b.level - a.level).find(x => G[x.key]);
       toast(
-        `${top ? setBadge(G[top.key], 58) : ''}<span><b>${plural(r.result.crafted, 'badge')} crafted</b><small>${n0(r.result.xp)} XP${r.result.done.length === 1 && top ? `. Now level ${top.level} of 5.` : ''}</small></span>`,
+        `${top ? setBadge(G[top.key], 58, top.foil) : ''}<span><b>${plural(r.result.crafted, 'badge')} crafted</b><small>${n0(r.result.xp)} XP${r.result.done.length === 1 && top?.n ? `. Now level ${top.level} of 5.` : ''}</small></span>`,
         'lvl',
       );
       draw(true);

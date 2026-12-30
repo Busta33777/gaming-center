@@ -7,9 +7,13 @@ const CARDS_PER_PACK = 3;
 const PACK_COST = 100; // gems
 const MAX_BADGE = 5;
 const CRAFT_XP = 250;
-const FOIL_CHANCE = 0.04;
+const FOIL_CHANCE = 0.02;
+const FOIL_XP = 1000; // for a complete foil set, once per game
 const LEVEL_GEMS = 25;
-const SLOTS = [0, 0, 1, 1, 2, 3]; // rarity of each of a game's six cards
+// Rarity of each of a game's cards. There were six until 1.19.0. Number 3 isn't given out any more, but the numbers of the others are in
+// everybody's saved progress, so they stay the same.
+const SLOTS = [0, 0, 1, 1, 2, 3];
+const SET = [0, 1, 2, 4, 5];
 const RARITY = [
   { xp: 5, gems: 5, odds: 0.55 },
   { xp: 10, gems: 10, odds: 0.3 },
@@ -49,12 +53,19 @@ const available = (s, g) =>
   g.kind !== 'game' || g.guest ? 0 : Math.max(0, (B.typed(g) ? 0 : earned(g.minutes)) + (s.bonus[g.key] || 0) - (s.opened[g.key] || 0));
 
 const rnd = () => crypto.randomInt(0, 2 ** 32) / 2 ** 32;
-function roll() {
+// foils: the foils of this game somebody already has. A foil is always one they are missing, until they have all five.
+function roll(foils) {
+  if (rnd() < FOIL_CHANCE) {
+    const missing = SET.filter(i => !foils[i]),
+      pool = missing.length ? missing : SET,
+      slot = pool[crypto.randomInt(pool.length)];
+    return { slot, rarity: SLOTS[slot], foil: true };
+  }
   let r = rnd(),
     rarity = 0;
   while (rarity < 3 && r >= RARITY[rarity].odds) r -= RARITY[rarity++].odds;
-  const slots = SLOTS.map((x, i) => (x === rarity ? i : -1)).filter(i => i >= 0);
-  return { slot: slots[crypto.randomInt(slots.length)], rarity, foil: rnd() < FOIL_CHANCE };
+  const slots = SET.filter(i => SLOTS[i] === rarity);
+  return { slot: slots[crypto.randomInt(slots.length)], rarity, foil: false };
 }
 const six = (o, k) => (o[k] = o[k] || [0, 0, 0, 0, 0, 0]);
 
@@ -67,12 +78,14 @@ function open(s, games, count) {
     const c = six(s.cards, g.key),
       f = six(s.foils, g.key);
     for (let i = 0; i < n * CARDS_PER_PACK; i++) {
-      const d = roll();
-      const bit = 1 << d.slot;
-      const fresh = !((s.seen[g.key] || 0) & bit);
+      const d = roll(f);
+      // The two sets are separate: finding a foil doesn't count as finding the regular card.
+      const seen = s.seen[g.key] || 0,
+        bit = 1 << d.slot;
+      const fresh = d.foil ? !f[d.slot] : !(seen & bit);
       const xp = RARITY[d.rarity].xp * (d.foil ? 3 : 1);
       (d.foil ? f : c)[d.slot]++;
-      s.seen[g.key] = (s.seen[g.key] || 0) | bit;
+      s.seen[g.key] = d.foil ? seen : seen | bit;
       res.xp += xp;
       res.tally[d.rarity]++;
       if (d.foil) res.foils++;
@@ -98,31 +111,36 @@ function open(s, games, count) {
   return res;
 }
 
-const canCraft = (s, k) => (s.badges[k] || 0) < MAX_BADGE && SLOTS.every((_, i) => (s.cards[k]?.[i] || 0) + (s.foils[k]?.[i] || 0) > 0);
+const canCraft = (s, k) => (s.badges[k] || 0) < MAX_BADGE && SET.every(i => s.cards[k]?.[i] > 0);
+// The foil badge is for having all five foils. They aren't used up.
+const canFoil = (s, k) => !s.foilSets[k] && SET.every(i => s.foils[k]?.[i] > 0);
 function craft(s, keys) {
-  let crafted = 0;
+  let crafted = 0,
+    xp = 0;
   const done = [];
   for (const k of keys) {
     let n = 0;
     while (canCraft(s, k)) {
-      const c = six(s.cards, k),
-        f = six(s.foils, k);
-      SLOTS.forEach((_, i) => {
-        if (c[i]) c[i]--;
-        else f[i]--;
-      });
+      const c = six(s.cards, k);
+      for (const i of SET) c[i]--;
       s.badges[k] = (s.badges[k] || 0) + 1;
-      s.xp += CRAFT_XP;
-      crafted++;
+      xp += CRAFT_XP;
       n++;
     }
-    if (n) done.push({ key: k, level: s.badges[k], n });
+    const foil = canFoil(s, k);
+    if (foil) {
+      s.foilSets[k] = 1;
+      xp += FOIL_XP;
+    }
+    crafted += n + foil;
+    if (n || foil) done.push({ key: k, level: s.badges[k] || 0, n, foil });
   }
+  s.xp += xp;
   s.totals.crafted += crafted;
-  return { crafted, xp: crafted * CRAFT_XP, done };
+  return { crafted, xp, done };
 }
 
-// Keeps every card that could still go into a badge, plus one of each for show.
+// Keeps every card that could still go into a badge, plus one of each for show. The old sixth card has no use any more.
 function extras(s, k) {
   const keep = Math.max(1, MAX_BADGE - (s.badges[k] || 0));
   let gems = 0,
@@ -132,8 +150,9 @@ function extras(s, k) {
     const c = s.cards[k]?.[i] || 0,
       f = s.foils[k]?.[i] || 0,
       v = RARITY[SLOTS[i]].gems;
-    const dc = Math.max(0, c - keep),
-      df = Math.max(0, f - 1 - Math.max(0, keep - c));
+    const used = SET.includes(i),
+      dc = Math.max(0, c - (used ? keep : 0)),
+      df = Math.max(0, f - (used ? 1 : 0));
     gems += dc * v + df * v * 5;
     cards += dc + df;
     next.c.push(c - dc);
@@ -187,7 +206,8 @@ function summary(s, lib, owner, joined) {
   const lv = levelFor(s.xp + b.reduce((a, x) => a + x.xp, 0));
   const packs = {};
   let total = 0;
-  const craftable = [];
+  const craftable = [],
+    foilReady = [];
   let ex = { gems: 0, cards: 0 };
   for (const g of lib) {
     const n = available(s, g);
@@ -197,7 +217,8 @@ function summary(s, lib, owner, joined) {
     }
   }
   for (const k of Object.keys(s.cards)) {
-    if (canCraft(s, k)) craftable.push(k);
+    if (canFoil(s, k)) foilReady.push(k);
+    if (canCraft(s, k) || canFoil(s, k)) craftable.push(k);
     const e = extras(s, k);
     ex.gems += e.gems;
     ex.cards += e.cards;
@@ -208,7 +229,8 @@ function summary(s, lib, owner, joined) {
     badges: b,
     packs,
     totalPacks: total,
-    craftable,
+    craftable, // foilReady: the ones among them with a complete foil set
+    foilReady,
     extras: ex,
     gems: s.gems,
     dailyReady: s.daily !== today(),
@@ -235,6 +257,7 @@ const blank = () => ({
   foils: {},
   seen: {},
   badges: {},
+  foilSets: {}, // the games with a foil badge
   totals: { packs: 0, cards: 0, crafted: 0, daily: 0 },
   daily: '',
   paidLevel: 0,
@@ -257,6 +280,7 @@ module.exports = {
   MAX_LEVEL,
   serviceYears,
   SLOTS,
+  SET,
   TOTAL,
   levelFor,
   earned,
@@ -265,6 +289,7 @@ module.exports = {
   open,
   craft,
   canCraft,
+  canFoil,
   extras,
   recycle,
   buyPack,

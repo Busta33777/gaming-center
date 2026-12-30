@@ -13,9 +13,9 @@ Rovex used to be called Gaming Center. If you already have that, just update it.
 | | |
 | --- | --- |
 | ![The library](screenshots/library.jpg) | ![The trading cards of one game](screenshots/cards.jpg) |
-| All your games in one place | Every game has six cards to collect |
+| All your games in one place | Every game has five cards to collect, plus a foil set |
 | ![A foil card up close](screenshots/foil.jpg) | ![Account badges](screenshots/badges.jpg) |
-| About 1 in 25 cards is a foil | Badges for playing, collecting and a few odd things |
+| About 1 in 50 cards is a foil | Badges for playing, collecting and a few odd things |
 | ![A profile page](screenshots/profile.jpg) | ![The friends page](screenshots/friends.jpg) |
 | Your profile, in your colors | See what your Steam friends are playing |
 

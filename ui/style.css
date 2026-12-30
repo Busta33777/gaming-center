@@ -1811,7 +1811,7 @@ dd {
 }
 .cset {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 12px;
 }
@@ -2102,7 +2102,8 @@ dd {
 .gb4 {
   clip-path: polygon(50% 12%, 81% 30%, 81% 65%, 50% 83%, 19% 65%, 19% 30%);
 }
-.gb5 {
+.gb5,
+.gb6 {
   clip-path: polygon(50% 13%, 60% 20%, 77% 19%, 79% 38%, 73% 63%, 50% 82%, 27% 63%, 21% 38%, 23% 19%, 40% 20%);
 }
 .rk1 {
@@ -4305,9 +4306,6 @@ button.nowupd:hover {
   .charts,
   .two.even {
     grid-template-columns: 1fr;
-  }
-  .cset {
-    grid-template-columns: repeat(3, minmax(0, 170px));
   }
   .ed .shows {
     grid-template-columns: minmax(0, 1fr);

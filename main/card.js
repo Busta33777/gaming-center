@@ -132,14 +132,16 @@ function build({ save, library, sum, name, owner, version, games }) {
       [save.foils, true],
       [save.cards, false],
     ])
-      for (const [k, a] of Object.entries(from)) if (G.has(k)) a.forEach((n, i) => n && out.cards.push({ k, i, n, foil }));
+      for (const [k, a] of Object.entries(from)) if (G.has(k)) a.forEach((n, i) => n && i !== 3 && out.cards.push({ k, i, n, foil }));
     out.cards = out.cards.sort((a, b) => worth(b.i, b.foil) - worth(a.i, a.foil) || G.get(b.k).minutes - G.get(a.k).minutes).slice(0, 5);
     out.cards.forEach(c => use.add(c.k) && carded.add(c.k));
   }
   if (on('crafted')) {
-    out.crafted = Object.entries(save.badges)
-      .filter(([k, v]) => v && G.has(k))
-      .sort((a, b) => b[1] - a[1])
+    // [game, level, 1 with a foil badge]
+    out.crafted = [...new Set([...Object.keys(save.foilSets), ...Object.keys(save.badges)])]
+      .filter(k => G.has(k) && (save.badges[k] || save.foilSets[k]))
+      .map(k => [k, save.badges[k] || 0, save.foilSets[k] ? 1 : 0])
+      .sort((a, b) => b[2] - a[2] || b[1] - a[1])
       .slice(0, 5);
     out.crafted.forEach(([k]) => use.add(k));
   }
@@ -201,13 +203,18 @@ function clean(raw, { creator = false, banned = () => false } = {}) {
   profile.favGrid = arr(c.grid, 6).filter(k => known.has(k));
   const cards = {},
     foils = {},
-    badges = {};
+    badges = {},
+    foilSets = {};
   for (const x of arr(c.cards, 6).map(obj)) {
     if (!known.has(x.k) || !Number.isInteger(x.i) || x.i < 0 || x.i > 5) continue;
     const to = x.foil ? foils : cards;
     (to[x.k] = to[x.k] || [0, 0, 0, 0, 0, 0])[x.i] = int(x.n, 1e6);
   }
-  for (const x of arr(c.crafted, 6)) if (Array.isArray(x) && known.has(x[0])) badges[x[0]] = int(x[1], 5);
+  for (const x of arr(c.crafted, 6))
+    if (Array.isArray(x) && known.has(x[0])) {
+      badges[x[0]] = int(x[1], 5);
+      if (x[2] === 1) foilSets[x[0]] = 1;
+    }
   const lv = obj(c.level),
     level = int(lv.level, 9999);
   const seen = new Set(),
@@ -233,7 +240,15 @@ function clean(raw, { creator = false, banned = () => false } = {}) {
     creator,
     games,
     stats,
-    state: { profile, cards, foils, badges, totals: { cards: int(totals.cards, 1e9), crafted: int(totals.crafted, 1e9) }, meta: {} },
+    state: {
+      profile,
+      cards,
+      foils,
+      badges,
+      foilSets,
+      totals: { cards: int(totals.cards, 1e9), crafted: int(totals.crafted, 1e9) },
+      meta: {},
+    },
     sum: { level, into: int(lv.into, 1e6), need: int(lv.need, 1e6), max: level === 9999, badges: list },
   };
 }

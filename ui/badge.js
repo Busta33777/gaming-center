@@ -307,7 +307,8 @@ export function badge(b, s = 64) {
   );
 }
 // The badge crafted from a game's cards: the same frames around the game's own picture.
-export function gameBadge(picture, level, s, h) {
-  const r = Math.min(5, Math.max(1, level));
-  return `<span class="gbd" style="--s:${s}px;--h:${h}">${svg(s, `bk${r}`, h, behind(r, false))}<span class="gbp gb${r}">${picture}</span>${svg(s, `bk${r}`, h, shine(r) + ring(r) + inFront(r, false, String(level)))}</span>`;
+// foil: the one for a complete foil set, which has no levels.
+export function gameBadge(picture, level, s, h, foil) {
+  const r = foil ? 6 : Math.min(5, Math.max(1, level));
+  return `<span class="gbd" style="--s:${s}px;--h:${h}">${svg(s, `bk${r}`, h, behind(r, false))}<span class="gbp gb${r}">${picture}</span>${svg(s, `bk${r}`, h, shine(r) + ring(r) + inFront(r, false, foil ? 'Foil' : String(level)))}</span>`;
 }

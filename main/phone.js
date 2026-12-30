@@ -45,6 +45,7 @@ function build({ save, library, sum, name, who, owner, version, friends, latest,
     cards: only(save.cards),
     foils: only(save.foils),
     crafted: only(save.badges),
+    foilSets: only(save.foilSets),
     collections: save.collections.map(c => ({ name: c.name, games: c.games.filter(k => has.has(k)) })).filter(c => c.games.length),
     latest: latest.filter(x => has.has(x.k)),
     friends,
@@ -57,7 +58,7 @@ function build({ save, library, sum, name, who, owner, version, friends, latest,
       }
       // Only for games that show them, because the whole library goes to the phone.
       const shots = save.cards[g.key] || save.foils[g.key] ? (g.art.shots || []).filter(image) : [],
-        mark = save.badges[g.key] ? [...(g.art.mark || []), ...(g.art.icon || [])].filter(image).slice(0, 2) : [];
+        mark = save.badges[g.key] || save.foilSets[g.key] ? [...(g.art.mark || []), ...(g.art.icon || [])].filter(image).slice(0, 2) : [];
       if (shots.length) art.shots = shots;
       if (mark.length) art.mark = mark;
       return {

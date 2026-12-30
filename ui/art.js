@@ -1012,5 +1012,7 @@ export const showcases = [
   ['note', 'Custom text box'],
   ['crafted', 'Crafted badges'],
 ].map(([id, name]) => ({ id, name }));
+// The numbers of the five cards in a set. Number 3 was the sixth card until 1.19.0.
+export const cardSet = [0, 1, 2, 4, 5];
 export const cardNames = ['Opening Act', 'Side Quest', 'Checkpoint', 'Critical Hit', 'Boss Fight', 'Final Form'];
 export const rarities = ['Common', 'Uncommon', 'Rare', 'Epic'];

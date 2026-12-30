@@ -313,11 +313,12 @@ export const faceSize = (p, s) => Math.round(s * ({ small: 0.72, large: 1.3 }[p.
 export const styledName = (p, tag = 'span') => `<${tag} class="pn ns-${esc(p.nameStyle)}" data-t="${esc(p.name)}">${esc(p.name)}</${tag}>`;
 export const bar = (v, m) => `<div class="bar"><i style="width:${m ? Math.min(100, (v / m) * 100) : 100}%"></i></div>`;
 // A game's crafted badge: its own icon in the middle, in front of the same colors. Games without an icon use their cover.
-export function setBadge(g, level, s) {
+// foil: the badge for its foil set
+export function setBadge(g, level, s, foil) {
   const l = [...(g.art.mark || []), ...(g.art.icon || []), ...g.art.cap, ...g.art.head];
-  return gameBadge(pic(l, 'gbb') + pic(l, 'gbi'), level, s, hue(g.name));
+  return gameBadge(pic(l, 'gbb') + pic(l, 'gbi'), level, s, hue(g.name), foil);
 }
-// Every card of a set has its own picture. The first five are scenes from the game, and the last one is its key art with the logo.
+// Every card of a set has its own picture. The first four are scenes from the game, and the last one is its key art with the logo.
 // Games without enough scenes use their banner and cover once each, then a drawing around their icon.
 function face(g, slot) {
   const a = g.art,
@@ -327,8 +328,12 @@ function face(g, slot) {
     const named = a.logo.length > 0,
       l = named ? [...a.hero, ...a.cap, ...a.head] : [...a.cap, ...a.hero, ...a.head];
     if (l.length) return pic(l, 'ck') + (named && a.hero.length ? pic(a.logo, 'cl') : '');
-  } else if (shots[slot]) return pic([shots[slot], ...a.hero, ...a.head]);
-  const spare = [a.head, a.hero.length ? a.cap : []].filter(l => l.length)[slot - Math.min(5, shots.length)];
+  }
+  // Card 4 is the fourth of the set, see cardSet in art.js.
+  const nth = art.cardSet.indexOf(slot),
+    shot = shots[slot] || (nth === 3 && shots[3]);
+  if (shot && slot < 5) return pic([shot, ...a.hero, ...a.head]);
+  const spare = [a.head, a.hero.length ? a.cap : []].filter(l => l.length)[nth - Math.min(4, shots.length)];
   // These have a title on them, so they are shown whole.
   if (spare && slot < 5) return pic(spare, 'cb') + pic(spare, 'ch');
   const mark = [...(a.mark || []), ...(a.icon || []), ...a.logo, ...a.cap];

@@ -81,6 +81,7 @@ function merge(base, mine, theirs) {
     foils: six(b.foils, m.foils, t.foils),
     seen: Object.fromEntries(keys(m.seen, t.seen).map(k => [k, num(obj(m.seen)[k]) | num(obj(t.seen)[k])])),
     badges: Object.fromEntries(Object.entries(adds(b.badges, m.badges, t.badges)).map(([k, v]) => [k, Math.min(MAX_BADGE, v)])),
+    foilSets: most(m.foilSets, t.foilSets),
     totals: adds(b.totals, m.totals, t.totals),
     daily: day(m.daily) >= day(t.daily) ? m.daily || '' : t.daily,
     paidLevel: Math.max(paid[1], paid[2]),
@@ -105,7 +106,22 @@ function merge(base, mine, theirs) {
 
 // The first time a PC with its own progress signs in to an account that already has some. Both were earned from the same games, so
 // they aren't added up: whichever got further is used, and only notes, looks and collections are filled in from the other one.
-const EARNED = ['xp', 'gems', 'opened', 'bonus', 'cards', 'foils', 'seen', 'badges', 'totals', 'daily', 'paidLevel', 'played', 'worlds'];
+const EARNED = [
+  'xp',
+  'gems',
+  'opened',
+  'bonus',
+  'cards',
+  'foils',
+  'seen',
+  'badges',
+  'foilSets',
+  'totals',
+  'daily',
+  'paidLevel',
+  'played',
+  'worlds',
+];
 const further = (a, b) => num(a.xp) - num(b.xp) || num(a.gems) - num(b.gems);
 function join(here, online) {
   const [win, other] = further(here, online) > 0 ? [here, online] : [online, here];
